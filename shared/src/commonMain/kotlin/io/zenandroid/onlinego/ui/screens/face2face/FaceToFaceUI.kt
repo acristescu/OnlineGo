@@ -151,31 +151,37 @@ private fun FaceToFaceContent(
           )
         }
       }
-      Board(
-        boardWidth = state.position?.boardWidth ?: 19,
-        boardHeight = state.position?.boardHeight ?: 19,
-        position = state.position,
-        interactive = state.boardInteractive,
-        drawTerritory = state.drawTerritory,
-        drawLastMove = state.showLastMove,
-        fadeOutRemovedStones = state.fadeOutRemovedStones,
-        candidateMove = state.candidateMove,
-        candidateMoveType = state.position?.nextToMove,
-        onTapMove = { onUserAction(BoardCellDragged(it)) },
-        onTapUp = { onUserAction(BoardCellTapUp(it)) },
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-          .shadow(1.dp, MaterialTheme.shapes.medium)
-          .clip(MaterialTheme.shapes.medium)
-      )
-      ExtraStatusField(
-        text = state.extraStatusResId?.let { stringResource(it) },
-        modifier = Modifier
-          .background(Color(0xFF867484))
+          .weight(1f)
           .fillMaxWidth()
-          .padding(4.dp)
-          .align(Alignment.CenterHorizontally),
-      )
-      Spacer(modifier = Modifier.weight(1f))
+      ) {
+        Board(
+          boardWidth = state.position?.boardWidth ?: 19,
+          boardHeight = state.position?.boardHeight ?: 19,
+          position = state.position,
+          interactive = state.boardInteractive,
+          drawTerritory = state.drawTerritory,
+          drawLastMove = state.showLastMove,
+          fadeOutRemovedStones = state.fadeOutRemovedStones,
+          candidateMove = state.candidateMove,
+          candidateMoveType = state.position?.nextToMove,
+          onTapMove = { onUserAction(BoardCellDragged(it)) },
+          onTapUp = { onUserAction(BoardCellTapUp(it)) },
+          modifier = Modifier
+            .weight(1f, fill = false)
+            .shadow(1.dp, MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.medium)
+        )
+        ExtraStatusField(
+          text = state.extraStatusResId?.let { stringResource(it) },
+          modifier = Modifier
+            .background(Color(0xFF867484))
+            .fillMaxWidth()
+            .padding(4.dp),
+        )
+      }
       BottomBar(
         buttons = state.buttons,
         bottomText = state.bottomTextResId?.let { stringResource(it) },
