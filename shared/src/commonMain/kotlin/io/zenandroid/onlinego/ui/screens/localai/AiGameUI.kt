@@ -4,6 +4,7 @@ package io.zenandroid.onlinego.ui.screens.localai
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -292,31 +295,42 @@ fun AiGameUI(
         .systemBarsPadding()
     ) {
       Header(state = state, onNavigateBack = onNavigateBack)
-      AiPlayerRow(
-        state = state,
-        onUserAskedForHint = onUserAskedForHint,
-        onUserAskedForOwnership = onUserAskedForOwnership,
-        modifier = Modifier
-          .padding(top = 2.dp)
-          .fillMaxWidth()
-          .weight(1f)
-      )
-      BoardSection(
-        state = state,
-        onUserTappedCoordinate = onUserTappedCoordinate,
-        onUserHotTrackedCoordinate = onUserHotTrackedCoordinate,
-        modifier = Modifier
-          .fillMaxWidth()
-      )
-      UserPlayerRow(
-        state = state,
-        userIcon = userIcon,
-        evalVisible = evalVisible,
-        onToggleEvalVisible = { evalVisible = !evalVisible },
+      BoxWithConstraints(
         modifier = Modifier
           .fillMaxWidth()
           .weight(1f)
-      )
+      ) {
+        val boardSize = min(maxWidth, maxHeight - PortraitPlayerRowsMinHeight).coerceAtLeast(0.dp)
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.fillMaxSize()
+        ) {
+          AiPlayerRow(
+            state = state,
+            onUserAskedForHint = onUserAskedForHint,
+            onUserAskedForOwnership = onUserAskedForOwnership,
+            modifier = Modifier
+              .padding(top = 2.dp)
+              .fillMaxWidth()
+              .weight(1f)
+          )
+          BoardSection(
+            state = state,
+            onUserTappedCoordinate = onUserTappedCoordinate,
+            onUserHotTrackedCoordinate = onUserHotTrackedCoordinate,
+            modifier = Modifier.size(boardSize)
+          )
+          UserPlayerRow(
+            state = state,
+            userIcon = userIcon,
+            evalVisible = evalVisible,
+            onToggleEvalVisible = { evalVisible = !evalVisible },
+            modifier = Modifier
+              .fillMaxWidth()
+              .weight(1f)
+          )
+        }
+      }
       AiGameBottomBar(
         state = state,
         onShowNewGameDialog = onShowNewGameDialog,
@@ -561,6 +575,8 @@ private fun AiPlayerRowContent(
 }
 
 private val PlayerCardMaxHeight = 84.dp
+
+private val PortraitPlayerRowsMinHeight = 330.dp
 
 // Landscape has much less vertical room than portrait; shrinking both avatars down to
 // PlayerCard's own minimum (64.dp) trades avatar size for a usable chat area.
