@@ -5,6 +5,7 @@
     <string name="ai_game_chat_ready">Bereit!</string>
     <string name="ai_game_chat_use_new_game_button">Drücke 'Neues Spiel' um ein neues Spiel zu starten</string>
     <string name="ai_game_chat_engine_error">Fehler beim Starten von KataGO: '%1$s'</string>
+    <string name="ai_game_chat_engine_starting">Die KI-Engine wird gestartet, bitte warten…</string>
     <string name="ai_game_chat_invalid_move">Ungültiger Zug, probiere es noch einmal</string>
     <string name="ai_game_chat_lets_try_again">OK, versuchen wir es noch einmal. Du bist an der Reihe!</string>
     <string name="ai_game_chat_hmmm">Hmmm…</string>
@@ -14,10 +15,13 @@
     <string name="ai_game_chat_territories">Ich denke, das sind die Gebiete</string>
     <string name="ai_game_chat_im_thinking">Ich denke nach …</string>
     <string name="ai_game_chat_your_turn">Du bist an der Reihe</string>
+    <string name="ai_game_chat_ai_passed">Ich passe. Du bist an der Reihe!</string>
     <string name="ai_game_chat_game_over_ai_won">Das Spiel ist zu Ende, weil zweimal gepasst wurde. Das Endergebnis lautet Schwarz %1$s und Weiß %2$s. Sieht so aus, als hab ich gewonnen.</string>
     <string name="ai_game_chat_game_over_player_won">Das Spiel ist zu Ende, weil zweimal gepasst wurde. Das Endergebnis lautet Schwarz %1$s und Weiß %2$s. Glückwunsch, du hast mich geschlagen.</string>
     <string name="ai_game_chat_game_over_computing_score">Das Spiel ist zu Ende, weil zweimal gepasst wurde. Moment, ich berechne das Endergebnis.</string>
     <string name="ai_game_chat_ai_resigned">Ich gebe auf, du hast gewonnen! Gut gespielt.</string>
+    <string name="ai_resign_offer_title">Ich denke, diese Runde habe ich verloren</string>
+    <string name="ai_resign_offer_message">Ich möchte hier zurücktreten. Möchtest du akzeptieren oder weiterspielen?</string>
     <string name="ai_resign_offer_accept">Aufgabe annehmen</string>
     <string name="ai_resign_offer_decline">Weiterspielen</string>
     <string name="ai_game_handicap_none">ohne</string>
@@ -40,6 +44,11 @@
     <string name="you">Du</string>
     <string name="prisoners">Gefangene</string>
     <string name="komi">Komi</string>
+    <string name="ai_game_player_captures_only">Eroberungen: %1$d</string>
+    <string name="ai_game_eval_winrate_compact">S %1$s% · %2$s% W</string>
+    <string name="ai_game_eval_score_lead_compact">%1$s +%2$s Punkte Führung</string>
+    <string name="ai_game_hide_eval">Evaluation verbergen</string>
+    <string name="ai_game_show_eval">Evaluation anzeigen</string>
     <string name="new_game">Neues Spiel</string>
     <string name="board_size">Brettgröße</string>
     <string name="you_play">Du bist am Zug</string>
@@ -47,6 +56,9 @@
     <string name="White">Weiß</string>
     <string name="handicap">Vorgabe</string>
     <string name="difficulty">Schwierigkeitsgrad</string>
+    <string name="ai_game_rules">Regeln</string>
+    <string name="ai_game_rules_japanese">Regeln Japanisch</string>
+    <string name="ai_game_rules_chinese">Regeln Chinesisch</string>
     <string name="ai_game_difficulty_scale_hint">Hoher Kyu = einfacher, Dan = schwieriger</string>
     <string name="ai_game_difficulty_kyu">%1$d Kyu</string>
     <string name="ai_game_difficulty_dan">%1$d Dan</string>
@@ -73,6 +85,7 @@
     <string name="bottomnavigation_botton_learn">Lernen</string>
     <string name="bottomnavigation_botton_stats">Statistik</string>
     <string name="bottomnavigation_botton_settings">Optionen</string>
+    <string name="stats_login_required_message">Statistiken sind nur verfügbar, wenn du über OGS angemeldet bist.</string>
     <string name="home_welcome_to_sente">Willkommen bei Sente!</string>
     <string name="home_app_open_source_message">Diese App ist ein Open-Source-Frontend für die OGS-Website (online-go.com). Du kannst die Tutorials ausprobieren und gegen die KI spielen, aber die meisten Funktionen erfordern ein kostenloses OGS-Benutzerkonto.</string>
     <string name="home_button_login_ogs">Bei OGS einloggen</string>
@@ -216,6 +229,7 @@
         <item quantity="one">%1$d Sekunde</item>
         <item quantity="other">%1$d Sekunden</item>
     </plurals>
+    <string name="clock_minutes_seconds">%1$d Min / %2$s Sek</string>
     <string name="duration_two_units">%1$s %2$s</string>
     <string name="time_control_simple">Einfach: %1$s pro Zug.</string>
     <string name="time_control_fischer">Fischer: Die Uhr startet mit %1$s und erhöht sich pro Zug um %2$s bis zu einem Maximum von %3$s.</string>
@@ -279,6 +293,7 @@
     <string name="notification_channel_your_turn">Du bist an der Reihe</string>
     <string name="notification_channel_challenges">Herausforderungen</string>
     <string name="notification_channel_logout">Abmelden</string>
+    <string name="notification_channel_other">Sonstige Benachrichtigungen</string>
     <string name="settings_become_a_supporter">Werde Unterstützer</string>
     <string name="settings_become_a_supporter_description">Werde Unterstützer</string>
     <string name="settings_section_language">Sprache</string>
@@ -512,6 +527,8 @@
     <string name="mygames_outcome_won">Gewonnen</string>
     <string name="mygames_outcome_black_won">Schwarz hat gewonnen</string>
     <string name="mygames_outcome_white_won">Weiß hat gewonnen</string>
+    <string name="mygames_outcome_won_with_reason">%1$s Gewonnen</string>
+    <string name="mygames_outcome_reason_disconnection">Durch Verbindungs-/Trennung</string>
     <string name="mygames_greeting">Hallo %1$s,</string>
     <plurals name="mygames_your_turn_count">
         <item quantity="one">Du bist in %1$d Spiel am Zug.</item>
