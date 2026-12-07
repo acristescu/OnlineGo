@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="welcome_to_sente_online_go">Welcome to Sente Online Go!</string>
+</resources>

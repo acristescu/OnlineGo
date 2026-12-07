@@ -3,4 +3,8 @@
     <string name="welcome_to_sente_online_go">先手オンライン囲碁へようこそ！</string>
     <string name="login_to_play_online">オンライン対局をするにはOGSにログインをしてください。</string>
     <string name="ai_game_chat_ready">よろしくお願いします！</string>
+    <string name="komi">込み</string>
+    <string name="Black">黒</string>
+    <string name="White">白</string>
+    <string name="password">パスワード</string>
 </resources>
