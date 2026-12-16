@@ -264,7 +264,15 @@
     <string name="tutorial_retry">重试</string>
     <string name="tutorial_next">下一个</string>
     <string name="tutorial_nice_one">好棋！</string>
+    <string name="socket_debug_title">网络调试</string>
     <string name="socket_debug_clear_log_content_description">清除日志</string>
+    <string name="socket_debug_clear_content_description">清除</string>
+    <string name="socket_debug_filter_hint">筛选事件……</string>
+    <string name="socket_debug_filter_all">全部 (%1$d)</string>
+    <string name="socket_debug_filter_type">%1$s (%2$d)</string>
+    <plurals name="socket_debug_event_count">
+        <item quantity="other">%1$d 个事件</item>
+    </plurals>
     <string name="notification_challenge_title">有人挑战你！</string>
     <string name="notification_challenge_text">%1$s向你挑战</string>
     <string name="notification_game_ended">对局结束 - %1$s</string>
@@ -289,6 +297,7 @@
     <string name="notification_channel_your_turn">轮到你了</string>
     <string name="notification_channel_challenges">挑战</string>
     <string name="notification_channel_logout">登出</string>
+    <string name="notification_channel_other">其他通知</string>
     <string name="settings_become_a_supporter">请支持我们</string>
     <string name="settings_become_a_supporter_description">请支持我们</string>
     <string name="settings_section_language">语言</string>
@@ -311,6 +320,8 @@
     <string name="settings_section_legal">法律声明</string>
     <string name="settings_privacy_policy">隐私政策</string>
     <string name="settings_section_debug">调试</string>
+    <string name="settings_socket_debug">网络调试</string>
+    <string name="settings_review_prompt">评价提示</string>
     <string name="settings_test_notification">点击测试通知</string>
     <string name="settings_build_version">版本号 %1$d</string>
     <string name="settings_theme_system_default">系统默认</string>
@@ -331,6 +342,8 @@
     <string name="settings_delete_account_confirm">删除账户</string>
     <string name="settings_delete_account_cancel">取消</string>
     <string name="settings_error_dialog_title">错误</string>
+    <string name="settings_review_flow_diagnostic_title">流程诊断审查</string>
+    <string name="settings_review_flow_error_title">审核流程错误</string>
     <string name="settings_avatar_content_description">头像</string>
     <string name="settings_icon_content_description">图标</string>
     <string name="supporter_title">成为支持者</string>
@@ -488,6 +501,8 @@
         <item quantity="other">%1$d 分</item>
     </plurals>
     <string name="automatch_duration_minutes_range">%1$d 至 %2$d 分</string>
+    <string name="mygames_moderator_title">OGS 版主 %1$s</string>
+    <string name="mygames_empty_message">空消息</string>
     <string name="mygames_acknowledge">确认</string>
     <string name="mygames_acknowledge_countdown">确认 (%1$d秒)</string>
     <string name="mygames_header_your_turn">轮到你下</string>
@@ -496,6 +511,7 @@
     <string name="mygames_header_recently_finished">近期对局</string>
     <string name="mygames_header_older_games">历史对局</string>
     <string name="mygames_tutorial_percentage">%1$d %</string>
+    <string name="mygames_learn_to_play">学习玩法</string>
     <string name="mygames_header_icon_content_description">图标</string>
     <string name="mygames_offline_content_description">离线</string>
     <string name="mygames_avatar_content_description">头像</string>
@@ -590,8 +606,20 @@
     <string name="tutorial_basics_illegalmoves_suicide5_text">D5处的白子分断了你的棋子。如果你提掉这颗白子，你可以把你的两片棋连起来，形成厚实的一大片棋。这是围棋中很重要的一个棋形！</string>
     <string name="tutorial_intermediate_title">中级教程</string>
     <string name="tutorial_intermediate_ladders_title">征子</string>
+    <string name="tutorial_intermediate_ladders_ladder1_text">提掉白子！只要下对地方，白棋就逃不掉。连续打吃白棋，直到它无路可走。</string>
+    <string name="tutorial_intermediate_ladders_ladder1_branches_branch1_message">白棋试图逃跑……</string>
+    <string name="tutorial_intermediate_ladders_ladder1_branches_branch1_1_1_1_1_message">能看出下一步的走向吗？</string>
+    <string name="tutorial_intermediate_ladders_ladder1_branches_branch1_1_1_1_1_1_1_1_1_message">如果白棋试图抵抗……</string>
+    <string name="tutorial_intermediate_ladders_ladder1_branches_branch1_1_1_1_1_1_1_2_1_message">如果白棋试图抵抗……</string>
+    <string name="tutorial_intermediate_ladders_ladder1_branches_branch1_1_1_1_1_1_1_2_2_message">如果白棋试图抵抗……</string>
+    <string name="tutorial_intermediate_ladders_ladder2_text">这是另一个征子局面。现在轮到你逃跑了。不过这次还没到绝境：你在 F2 的棋子正好挡在征子路线上，只要和它连上就能脱险。这种接应逃征的棋子叫做“引征”</string>
+    <string name="tutorial_intermediate_ladders_ladder3_page1_text">征子在围棋中非常重要。但落子前一定要多算几步，没把握吃掉对方时千万别轻易挑起征子！来看看上一个例子中，白棋如果强行把必败的征子走下去会怎样……</string>
     <string name="tutorial_intermediate_twoeyes_title">两眼活棋</string>
+    <string name="tutorial_intermediate_twoeyes_twoeyes1_text">你已经被完全包围了！下在哪里才能救活自己？</string>
+    <string name="tutorial_intermediate_twoeyes_twoeyes2_page1_text">正确！在这个局面下，A 和 B 对白棋来说都是禁着点，因为白棋下在那里既提不掉你的子，又是自杀。所以你的整块棋永远不会被吃！</string>
+    <string name="tutorial_intermediate_twoeyes_twoeyes3_text">那这里呢？怎样才能保证你的棋子不被吃掉？</string>
     <string name="tutorial_intermediate_captureraces_title">对杀</string>
+    <string name="tutorial_intermediate_captureraces_capturerace1_text">在这道题里，上方中间的黑白两块棋都被包围了，而且双方都没做出两只眼，因此都可以尝试吃掉对方。这种局面叫（对杀）通常气多的一方获胜。本例中双方都只剩 3 口气，所以谁先下谁就能赢。\n\n提掉白棋！</string>
     <string name="tutorial_intermediate_captureraces_capturerace2_text">这里有另一个对杀局面。赢下这场对杀并提掉白子！</string>
     <string name="tutorial_intermediate_captureraces_capturerace3_text">救救角落的小黑子！</string>
     <string name="tutorial_intermediate_snapback_title">倒扑</string>
@@ -627,6 +655,10 @@
     <string name="tutorial_intermediate_puzzles_corner2_branches_branch4_message">黑棋逃不掉了</string>
     <string name="tutorial_intermediate_puzzles_corner2_branches_branch6_message">黑棋逃不掉了</string>
     <string name="tutorial_intermediate_falseeyes_title">假眼</string>
+    <string name="tutorial_intermediate_falseeyes_falseeyes1_page1_text">如果还记得前面的教学，有两眼的棋块是吃不到的。但有时围住眼位的一部分棋子没有和大部队连上，可以被单独吃掉。比如在下面的局面中，D5 看起来是个眼，但 C5 的棋子正被打吃，一旦被提掉，中间这块棋就只剩一只眼了。\n\n我们把 D5 叫做“假眼”。</string>
+    <string name="tutorial_intermediate_falseeyes_falseeyes2_text">白棋下在 D5 试图救出 C5 这颗子。这里神之一手在哪里？</string>
+    <string name="tutorial_intermediate_falseeyes_falseeyes3_text">如果白棋换别的方式反抗也没关系，你依然能吃掉中间这块棋！</string>
+    <string name="tutorial_intermediate_falseeyes_falseeyes4_text">这次轮到你来防守了。做出两只真眼才能活棋！</string>
     <string name="tutorial_intermediate_falseeyes_falseeyes4_branches_branch2_message">你填上了自己的眼</string>
     <string name="tutorial_intermediate_falseeyes_falseeyes4_branches_branch3_message">你填上了自己的眼</string>
     <string name="tutorial_intermediate_falseeyes_falseeyes4_branches_branch4_message">F4成了假眼</string>
@@ -656,7 +688,7 @@
     <string name="tutorial_advanced_title">进阶</string>
     <string name="tutorial_advanced_thefirstmoves_name">布局</string>
     <string name="tutorial_advanced_thefirstmoves_firstmoves1_page1_text">到目前为止，我们都在专注于吃子。但是，在游戏开始的时候棋盘上并没有棋子。我们接下来会看看你最开始的几步棋下在哪里能有更大的赢面。\n\n首先，我们把棋盘分成3块区域。这些是角：</string>
-    <string name="tutorial_advanced_thefirstmoves_firstmoves1_page2_text">…… 这些是边……</string>
+    <string name="tutorial_advanced_thefirstmoves_firstmoves1_page2_text">……这些是边路……</string>
     <string name="tutorial_advanced_thefirstmoves_firstmoves1_page3_text">…… 而这些是中腹。当然，这只是我们用来描述方位的名字，并没有具体的规则规定如何划分。</string>
     <string name="tutorial_advanced_thefirstmoves_firstmoves1_page4_text">（现代认为的）围棋的核心是要比你的对手围上更多的空。你和你的对手轮流落子，于是最后落下的子是一样多的。因此，赢棋的一方是能更高效地使用自己棋子的人。\n\n在哪里能更高效地围空呢？是在角上，边上，还是在中腹？</string>
     <string name="tutorial_advanced_thefirstmoves_firstmoves1_page5_text">下方的几片棋各自围上了正好9个空，因此各自有9目棋。然而，在角上的那片棋仅需6颗子，边上的要9颗，而中腹需要12颗！</string>
