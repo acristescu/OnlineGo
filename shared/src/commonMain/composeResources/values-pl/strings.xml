@@ -2,6 +2,7 @@
 <resources>
     <string name="welcome_to_sente_online_go">Witaj w Sente Online!</string>
     <string name="login_to_play_online">Zaloguj się do OGS, aby grać online.</string>
+    <string name="ai_game_chat_ready">Gotowe!</string>
     <string name="ai_game_chat_use_new_game_button">Wybierz "Nowa Gra" by rozpocząć nową grę</string>
     <string name="ai_game_chat_engine_error">Błąd podczas uruchamiania KataGO: '%1$s'</string>
     <string name="ai_game_chat_engine_starting">Inicjowanie AI, proszę poczekać...</string>
@@ -25,7 +26,12 @@
     <string name="new_game">Nowa Gra</string>
     <string name="board_size">Rozmiar</string>
     <string name="Black">Czarne</string>
+    <string name="White">Białe</string>
     <string name="handicap">Handikap</string>
+    <string name="difficulty">Poziom trudności</string>
+    <string name="ai_game_rules">Zasady</string>
+    <string name="ai_game_rules_japanese">Japońskie</string>
+    <string name="ai_game_rules_chinese">Chińskie</string>
     <string name="cancel">Anuluj</string>
     <string name="ok">OK</string>
     <string name="search">Szukaj</string>
@@ -36,8 +42,12 @@
     <string name="yes">Tak</string>
     <string name="no">Nie</string>
     <string name="error">Błąd</string>
+    <string name="button_play_online">Graj\nOnline</string>
+    <string name="bottomnavigation_botton_play">Graj</string>
+    <string name="bottomnavigation_botton_learn">Ucz się</string>
     <string name="bottomnavigation_botton_stats">Statystyki</string>
     <string name="bottomnavigation_botton_settings">Ustawienia</string>
+    <string name="stats_login_required_title">Zaloguj się, by zobaczyć statystyki</string>
     <string name="home_welcome_to_sente">Witaj w Sente!</string>
     <string name="home_button_login_ogs">Zaloguj się do OGS</string>
     <string name="home_button_signup_ogs">Zarejestruj się w OGS</string>
