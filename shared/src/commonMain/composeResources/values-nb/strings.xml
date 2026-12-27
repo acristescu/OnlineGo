@@ -1,2 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="welcome_to_sente_online_go">Velkommen til Sente Online Go!</string>
+    <string name="login_to_play_online">Vennligst logg inn på OGS for å spille på nett. </string>
+    <string name="ai_game_chat_ready">Klart!</string>
+    <string name="ai_game_chat_use_new_game_button">Bruk «Nytt Spill» knappen for å starte et nytt spill</string>
+</resources>
