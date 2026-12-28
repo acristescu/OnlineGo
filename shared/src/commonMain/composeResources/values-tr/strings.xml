@@ -1,2 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <string name="welcome_to_sente_online_go">Sente Çevrimiçi Go'ya hoşgeldin!</string>
+    <string name="login_to_play_online">Çevrimiçi oynamak için lütfen OGS'ye kayıt olun.</string>
+    <string name="ai_game_chat_ready">Hazır!</string>
+    <string name="ai_game_chat_use_new_game_button">Yeni bir oyuna başlamak için 'Yeni Oyun' butonunu kullan</string>
+    <string name="ai_game_chat_engine_error">KataGo başlatırken hata: '%1$s'</string>
+    <string name="ai_game_chat_engine_starting">AI motoru başlatılıyor, lütfen bekleyiniz…</string>
+    <string name="ai_game_chat_invalid_move">Geçersiz hamle, tekrar deneyin</string>
+    <string name="ai_game_chat_lets_try_again">Tamam, tekrar deneyelim. Senin sıran!</string>
+    <string name="ai_game_chat_hmmm">Hmmm…</string>
+    <string name="ai_game_chat_moves_to_consider">Burada değerlendirebileceğin birkaç hamle var</string>
+    <string name="ai_game_chat_ok_your_turn">Tamam, senin sıran</string>
+    <string name="ai_game_chat_calculating_territory">Tamam, mevcut bölge hesaplanıyor…</string>
+    <string name="ai_game_chat_territories">Bence bölgeler şöyle görünüyor</string>
+    <string name="ai_game_chat_im_thinking">Düşünüyorum…</string>
+    <string name="ai_game_chat_your_turn">Sıra sizde</string>
+    <string name="ai_game_chat_ai_passed">Ben pas geçiyorum. Sıra sizde!</string>
+    <string name="ai_game_chat_game_over_ai_won">İki pastan dolayı oyun sona erdi. Son puanlara göre siyah %1$s ve beyaz %2$s. Görünüşe göre bu oyunu ben kazandım.</string>
+    <string name="ai_game_chat_game_over_player_won">İki pastan dolayı oyun sona erdi. Son puanlara göre siyah %1$s ve beyaz %2$s. Tebrikler, beni yendin.</string>
+    <string name="ai_game_chat_game_over_computing_score">İki pastan dolayı oyun sona erdi. Biraz bekle, son puanları hesaplıyorum.</string>
+    <string name="ai_game_chat_ai_resigned">Çekiliyorum, sen kazandın! İyi oyundu.</string>
+    <string name="ai_resign_offer_title">Sanırım bunu kaybettim</string>
+    <string name="ai_resign_offer_message">Burada çekilmek istiyorum. Kabul etmek mi, yoksa oyuna devam mı etmek istersiniz?</string>
+    <string name="ai_resign_offer_accept">Geri çekilme isteğini kabul et</string>
+    <string name="ai_resign_offer_decline">Oynamaya devam et</string>
+    <string name="ai_game_handicap_none">hiç</string>
+</resources>
