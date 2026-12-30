@@ -180,7 +180,7 @@ private fun ConditionalLine(
           start = { minOf(scrollState.value.toFloat(), EARLIER_MOVES_FADE.toPx()) },
           end = { minOf((scrollState.maxValue - scrollState.value).toFloat(), LATER_MOVES_FADE.toPx()) },
         )
-        .horizontalScroll(scrollState)
+        .horizontalScroll(scrollState, overscrollEffect = null)
         .padding(horizontal = 16.dp)
     ) {
       line.forEachIndexed { index, move ->
