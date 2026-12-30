@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -120,5 +121,52 @@ class ConditionalMoveTreeTest {
   fun `playing something other than the planned reply ends the plan`() {
     val advanced = ConditionalPlan(10, treeOf(listOf(a, b, c, d))).afterMove(11, a)
     assertEquals(ConditionalPlan(), advanced.afterMove(12, f))
+  }
+
+  @Test
+  fun `recognises an automatic reply when the server updates the plan before the moves`() {
+    val saved = ConditionalPlan().updatedFromServer(0, treeOf(listOf(a, b, c, d, e)))
+    assertNull(saved.automaticReplyNumber)
+
+    val updated = saved.updatedFromServer(2, treeOf(listOf(c, d, e)))
+    assertEquals(2, updated.automaticReplyNumber)
+    assertFalse(updated.replyWasPlayedIn(emptyList()))
+
+    val moved = updated.afterMove(1, a)
+    assertEquals(2, moved.automaticReplyNumber)
+    assertFalse(moved.replyWasPlayedIn(listOf(a)))
+
+    val replied = moved.afterMove(2, b)
+    assertTrue(replied.replyWasPlayedIn(listOf(a, b)))
+    assertEquals(listOf(listOf(c, d, e)), replied.treeFor(listOf(a, b)).lines)
+
+    val updatedAgain = replied.updatedFromServer(4, treeOf(listOf(e)))
+    assertEquals(4, updatedAgain.automaticReplyNumber)
+    val repliedAgain = updatedAgain.afterMove(3, c).afterMove(4, d)
+    assertFalse(repliedAgain.replyWasPlayedIn(listOf(a, b, c)))
+    assertTrue(repliedAgain.replyWasPlayedIn(listOf(a, b, c, d)))
+    assertEquals(listOf(listOf(e)), repliedAgain.treeFor(listOf(a, b, c, d)).lines)
+  }
+
+  @Test
+  fun `recognises the last automatic reply when the server clears the plan`() {
+    listOf(0, 12).forEach { clearedAt ->
+      val replied = ConditionalPlan(10, treeOf(listOf(a, b)))
+        .updatedFromServer(clearedAt, ConditionalMoveTree.EMPTY)
+        .afterMove(11, a)
+        .afterMove(12, b)
+      assertTrue(replied.replyWasPlayedIn(List(10) { Cell(18, it) } + a + b))
+    }
+  }
+
+  @Test
+  fun `receiving a saved plan on connect is not an automatic reply`() {
+    assertNull(ConditionalPlan().updatedFromServer(2, treeOf(listOf(a, b))).automaticReplyNumber)
+  }
+
+  @Test
+  fun `saving a new plan is not an automatic reply`() {
+    val saved = ConditionalPlan(10, treeOf(listOf(a, b))).updatedFromServer(10, treeOf(listOf(c, d)))
+    assertNull(saved.automaticReplyNumber)
   }
 }

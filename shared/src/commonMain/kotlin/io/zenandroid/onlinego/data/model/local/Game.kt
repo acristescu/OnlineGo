@@ -91,6 +91,9 @@ data class Game(
     @Ignore
     val json: GameData? = null
 
+    fun withOpponentToMove(userId: Long): Game =
+        copy(playerToMoveId = if (whitePlayer.id == userId) blackPlayer.id else whitePlayer.id)
+
     companion object {
         fun fromOGSGame(game: OGSGame): Game {
             val whiteRating = ((((game.white as? Map<*, *>)?.get("ratings") as? Map<*, *>)?.get("overall") as? Map<*, *>)?.get("rating") as? Double)
