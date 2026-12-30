@@ -14,6 +14,7 @@ data class ConditionalPlanner(
   val draft: ConditionalMoveTree = saved,
   val path: List<Cell> = emptyList(),
   val selectedLine: List<Cell> = draft.lines.firstOrNull().orEmpty(),
+  val foldedMoves: Set<List<Cell>> = emptySet(),
   val replyChange: ReplyChange? = null,
   val confirmingRemoval: Boolean = false,
   val confirmingDiscard: Boolean = false,
@@ -28,9 +29,8 @@ data class ConditionalPlanner(
   val isReplyNext: Boolean get() = path.size % 2 == 1
   val canGoBack: Boolean get() = path.isNotEmpty()
   val canGoForward: Boolean get() = path.size < selectedLine.size
-  val canDeleteLine: Boolean get() = selectedLine in lines
   val isBlocked: Boolean get() = saving || saveFailed || confirmingDiscard || confirmingRemoval || replyChange != null
-  val removalAffectsOtherLines: Boolean get() = draft.linesThrough(path).size > 1
+  val linesAffectedByRemoval: Int get() = draft.linesThrough(path).size
   private val removalAffectsLaterMoves: Boolean
     get() = path.isNotEmpty() && draft.linesThrough(path).any { it.size > path.size }
   val variation: Variation get() = Variation(rootMoveNumber, path)
@@ -45,15 +45,15 @@ data class ConditionalPlanner(
 
   fun dismissReplyChange() = copy(replyChange = null)
 
-  fun previous() = copy(path = path.dropLast(1))
+  fun previous() = showing(path.dropLast(1))
 
-  fun next() = copy(path = selectedLine.take(path.size + 1))
+  fun next() = showing(selectedLine.take(path.size + 1))
 
-  fun select(line: List<Cell>) = copy(selectedLine = line, path = line)
+  fun showMove(path: List<Cell>) = showing(path).copy(
+    selectedLine = if (selectedLine.take(path.size) == path) selectedLine else draft.lineThrough(path)
+  )
 
-  fun showMove(index: Int) = copy(path = selectedLine.take(index + 1))
-
-  fun deleteSelectedLine() = withDraft(draft.deleteLine(selectedLine), emptyList())
+  fun unfold(path: List<Cell>) = copy(foldedMoves = foldedMoves.unfoldedAt(path))
 
   fun removeShownMove(): ConditionalPlanner =
     if (removalAffectsLaterMoves) copy(confirmingRemoval = true) else removeNow()
@@ -66,9 +66,10 @@ data class ConditionalPlanner(
 
   private fun playNow(move: Cell) = withDraft(draft.play(path, move), path + move)
 
-  private fun withDraft(draft: ConditionalMoveTree, path: List<Cell>) = copy(
+  private fun showing(path: List<Cell>) = unfold(path).copy(path = path)
+
+  private fun withDraft(draft: ConditionalMoveTree, path: List<Cell>) = showing(path).copy(
     draft = draft,
-    path = path,
     selectedLine = draft.lineThrough(path),
     replyChange = null,
     confirmingRemoval = false,
@@ -89,7 +90,8 @@ data class ConditionalPlanner(
         plannedReply != null && plannedReply != moves[index]
       } ?: moves.size
       val merged = moves.take(firstConflict).fold(planner) { current, move -> current.playNow(move) }
-      return merged.copy(path = merged.path.take((shownMoveNumber - rootMoveNumber).coerceAtLeast(0)))
+      return merged.copy(foldedMoves = merged.draft.movesToFold())
+        .showing(merged.path.take((shownMoveNumber - rootMoveNumber).coerceAtLeast(0)))
     }
   }
 }

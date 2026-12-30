@@ -61,16 +61,6 @@ data class ConditionalMoveTree(val branches: Map<Cell, Branch> = emptyMap()) {
     }
   }
 
-  fun deleteLine(line: List<Cell>): ConditionalMoveTree {
-    val expected = line.firstOrNull() ?: return this
-    val branch = branches[expected] ?: return this
-    val remaining = line.drop(2)
-    val next = if (remaining.isEmpty()) EMPTY else branch.next.deleteLine(remaining)
-    return ConditionalMoveTree(
-      if (next.isEmpty) branches - expected else branches + (expected to branch.copy(next = next))
-    )
-  }
-
   fun linesThrough(path: List<Cell>): List<List<Cell>> =
     lines.filter { it.take(path.size) == path }
 

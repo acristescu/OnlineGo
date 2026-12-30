@@ -166,7 +166,7 @@ import io.zenandroid.onlinego.ui.composables.textResource
 import io.zenandroid.onlinego.ui.screens.game.Button.Analyze
 import io.zenandroid.onlinego.ui.screens.game.Button.Chat
 import io.zenandroid.onlinego.ui.screens.game.Button.ConfirmMove
-import io.zenandroid.onlinego.ui.screens.game.Button.DeleteLine
+import io.zenandroid.onlinego.ui.screens.game.Button.Remove
 import io.zenandroid.onlinego.ui.screens.game.Button.DiscardChanges
 import io.zenandroid.onlinego.ui.screens.game.Button.DiscardMove
 import io.zenandroid.onlinego.ui.screens.game.Button.Estimate
@@ -187,9 +187,8 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
-import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
-import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMovesUnfolded
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DownloadSGF
@@ -221,7 +220,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.UserUndoDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.UserUndoDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.WhitePlayerClicked
 import io.zenandroid.onlinego.ui.screens.game.composables.ChatDialog
-import io.zenandroid.onlinego.ui.screens.game.composables.ConditionalMovesList
+import io.zenandroid.onlinego.ui.screens.game.composables.ConditionalMovesTree
 import io.zenandroid.onlinego.ui.screens.game.composables.ConditionalMovesPrompt
 import io.zenandroid.onlinego.ui.screens.game.composables.PlayerCard
 import io.zenandroid.onlinego.ui.screens.game.composables.PlayerDetailsDialog
@@ -366,12 +365,11 @@ fun GameContent(
         )
       }
       planner?.let {
-        ConditionalMovesList(
+        ConditionalMovesTree(
           planner = it,
           boardHeight = state.gameHeight,
-          onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
-          onMoveSelected = { index -> onUserAction(ConditionalMoveSelected(index)) },
-          onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
+          onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
+          onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
           modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
@@ -427,12 +425,11 @@ fun GameContent(
           )
           planner?.let {
             ConditionalMovesPrompt(it)
-            ConditionalMovesList(
+            ConditionalMovesTree(
               planner = it,
               boardHeight = state.gameHeight,
-              onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
-              onMoveSelected = { index -> onUserAction(ConditionalMoveSelected(index)) },
-              onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
+              onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
+              onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
               modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -613,10 +610,14 @@ fun GameContent(
     val move = moveLabel(it, state.gameHeight)
     ConditionalMovesDialog(
       title = stringResource(Res.string.game_conditional_remove_dialog_title, move),
-      message = stringResource(
-        if (planner.removalAffectsOtherLines) Res.string.game_conditional_remove_dialog_message_shared
-        else Res.string.game_conditional_remove_dialog_message
-      ),
+      message = if (planner.linesAffectedByRemoval > 1) {
+        stringResource(
+          Res.string.game_conditional_remove_dialog_message_shared,
+          planner.linesAffectedByRemoval
+        )
+      } else {
+        stringResource(Res.string.game_conditional_remove_dialog_message)
+      },
       confirm = stringResource(Res.string.game_conditional_remove_dialog_confirm),
       onConfirm = { onUserAction(RemovalDialogConfirm) },
       dismiss = stringResource(Res.string.game_conditional_change_reply_dialog_dismiss, move),
@@ -1541,7 +1542,7 @@ private fun ConditionalPlannerPreviewContent() {
       loading = false,
       showPlayers = false,
       showLastMove = false,
-      buttons = listOf(DiscardChanges, DeleteLine(), Previous, Next, SavePlan()),
+      buttons = listOf(DiscardChanges, Remove("H17"), Previous, Next, SavePlan()),
       title = textResource(Res.string.game_conditional_title),
       planner = ConditionalPlanner(
         rootMoveNumber = 44,
@@ -1549,6 +1550,7 @@ private fun ConditionalPlannerPreviewContent() {
         saved = ConditionalMoveTree.EMPTY,
         draft = tree,
         path = lines.first().take(2),
+        foldedMoves = tree.movesToFold(),
       ),
     ),
     {}, {},

@@ -99,18 +99,6 @@ class ConditionalMoveTreeTest {
   }
 
   @Test
-  fun `deleting a line stops at the moves shared with another`() {
-    val tree = treeOf(listOf(a, b, c, d), listOf(a, b, e, f))
-    assertEquals(listOf(listOf(a, b, e, f)), tree.deleteLine(listOf(a, b, c, d)).lines)
-  }
-
-  @Test
-  fun `deleting the only line empties the plan`() {
-    assertTrue(treeOf(listOf(a, b, c, d)).deleteLine(listOf(a, b, c, d)).isEmpty)
-    assertTrue(treeOf(listOf(a)).deleteLine(listOf(a)).isEmpty)
-  }
-
-  @Test
   fun `finds the line that continues a path`() {
     val tree = treeOf(listOf(a, b, c, d), listOf(a, b, e, f))
     assertEquals(listOf(a, b, c, d), tree.lineThrough(listOf(a)))

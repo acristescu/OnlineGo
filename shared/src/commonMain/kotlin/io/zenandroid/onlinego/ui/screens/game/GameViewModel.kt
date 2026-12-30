@@ -58,6 +58,7 @@ import io.zenandroid.onlinego.data.repositories.SettingsRepository
 import io.zenandroid.onlinego.data.repositories.UserSessionRepository
 import io.zenandroid.onlinego.gamelogic.RulesManager
 import io.zenandroid.onlinego.gamelogic.RulesManager.isPass
+import io.zenandroid.onlinego.gamelogic.Util
 import io.zenandroid.onlinego.gamelogic.ScoreEstimator
 import io.zenandroid.onlinego.resources.Res
 import io.zenandroid.onlinego.resources.game_button_accept
@@ -66,7 +67,8 @@ import io.zenandroid.onlinego.resources.game_button_cancel_game
 import io.zenandroid.onlinego.resources.game_button_chat
 import io.zenandroid.onlinego.resources.game_button_conditional
 import io.zenandroid.onlinego.resources.game_button_confirm_move
-import io.zenandroid.onlinego.resources.game_button_delete_line
+import io.zenandroid.onlinego.resources.game_button_remove
+import io.zenandroid.onlinego.resources.game_conditional_remove_move
 import io.zenandroid.onlinego.resources.game_button_discard_changes
 import io.zenandroid.onlinego.resources.game_button_discard_move
 import io.zenandroid.onlinego.resources.game_button_estimate
@@ -105,7 +107,7 @@ import io.zenandroid.onlinego.ui.screens.game.Button.CancelGame
 import io.zenandroid.onlinego.ui.screens.game.Button.Chat
 import io.zenandroid.onlinego.ui.screens.game.Button.Conditional
 import io.zenandroid.onlinego.ui.screens.game.Button.ConfirmMove
-import io.zenandroid.onlinego.ui.screens.game.Button.DeleteLine
+import io.zenandroid.onlinego.ui.screens.game.Button.Remove
 import io.zenandroid.onlinego.ui.screens.game.Button.DiscardChanges
 import io.zenandroid.onlinego.ui.screens.game.Button.DiscardMove
 import io.zenandroid.onlinego.ui.screens.game.Button.Estimate
@@ -132,9 +134,8 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
-import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
-import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMovesUnfolded
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DownloadSGF
@@ -425,7 +426,7 @@ class GameViewModel(
       val visibleButtons =
         when {
           planner?.saving == true -> emptyList()
-          planner != null -> planner!!.buttons()
+          planner != null -> planner!!.buttons(gameHeight)
           estimateMode -> listOf(ExitEstimate)
           game?.phase == Phase.STONE_REMOVAL -> listOf(AcceptStoneRemoval, RejectStoneRemoval)
           gameFinished == true -> remember(chatButton, nextButton) {
@@ -677,9 +678,12 @@ class GameViewModel(
       )
     }
 
-  private fun ConditionalPlanner.buttons() = listOf(
+  private fun ConditionalPlanner.buttons(boardHeight: Int) = listOf(
     DiscardChanges,
-    DeleteLine(enabled = canDeleteLine),
+    Remove(
+      move = path.lastOrNull()?.takeUnless { it.isPass }?.let { Util.getGTPCoordinates(it, boardHeight) },
+      enabled = canGoBack,
+    ),
     if (canGoBack) Previous else PreviousDisabled,
     if (canGoForward) Next else NextDisabled,
     SavePlan(enabled = hasChanges),
@@ -1181,9 +1185,8 @@ class GameViewModel(
       }
 
       UserUndoDialogDismiss -> userUndoDialogShowing = false
-      is ConditionalLineSelected -> editPlanner { it.select(action.line) }
-      is ConditionalMoveSelected -> editPlanner { it.showMove(action.index) }
-      ConditionalMoveRemoved -> editPlanner { it.removeShownMove() }
+      is ConditionalMoveSelected -> editPlanner { it.showMove(action.path) }
+      is ConditionalMovesUnfolded -> editPlanner { it.unfold(action.path) }
       PlannerExit -> exitPlanner()
       DiscardChangesDialogConfirm -> planner = null
       DiscardChangesDialogDismiss -> planner = planner?.copy(confirmingDiscard = false)
@@ -1234,7 +1237,7 @@ class GameViewModel(
       ExitEstimate -> estimateMode = false
       is Conditional -> openPlanner()
       DiscardChanges -> exitPlanner()
-      is DeleteLine -> planner = planner?.deleteSelectedLine()
+      is Remove -> editPlanner { it.removeShownMove() }
       is SavePlan -> savePlan()
       Previous -> if (planner != null) {
         planner = planner?.previous()
@@ -1456,6 +1459,7 @@ sealed class Button(
   override val icon: ImageVector,
   override val labelResId: StringResource,
   override val label: String = "",
+  override val labelArgs: List<Any> = emptyList(),
   override val repeatable: Boolean = false,
   override val enabled: Boolean = true,
   override val bubbleText: String? = null,
@@ -1483,10 +1487,11 @@ sealed class Button(
   )
 
   object DiscardChanges : Button(Icons.Rounded.Cancel, Res.string.game_button_discard_changes)
-  class DeleteLine(enabled: Boolean = true) : Button(
+  class Remove(move: String?, enabled: Boolean = true) : Button(
     enabled = enabled,
     icon = Icons.Rounded.Delete,
-    labelResId = Res.string.game_button_delete_line
+    labelResId = if (move == null) Res.string.game_button_remove else Res.string.game_conditional_remove_move,
+    labelArgs = listOfNotNull(move)
   )
 
   class SavePlan(enabled: Boolean = true) : Button(
@@ -1586,9 +1591,8 @@ sealed interface UserAction {
   object OpponentUndoRequestRejected : UserAction
   object UserUndoDialogConfirm : UserAction
   object UserUndoDialogDismiss : UserAction
-  class ConditionalLineSelected(val line: List<Cell>) : UserAction
-  class ConditionalMoveSelected(val index: Int) : UserAction
-  object ConditionalMoveRemoved : UserAction
+  class ConditionalMoveSelected(val path: List<Cell>) : UserAction
+  class ConditionalMovesUnfolded(val path: List<Cell>) : UserAction
   object PlannerExit : UserAction
   object DiscardChangesDialogConfirm : UserAction
   object DiscardChangesDialogDismiss : UserAction

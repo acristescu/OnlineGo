@@ -17,6 +17,7 @@ class ConditionalPlannerTest {
   private val c = Cell(7, 3)
   private val d = Cell(8, 3)
   private val e = Cell(15, 13)
+  private val f = Cell(3, 9)
 
   private fun open(
     saved: ConditionalMoveTree = ConditionalMoveTree.EMPTY,
@@ -53,7 +54,7 @@ class ConditionalPlannerTest {
 
   @Test
   fun `showing a move jumps to it and keeps the line selected`() {
-    val planner = open().playAll(a, b, c, d).showMove(1)
+    val planner = open().playAll(a, b, c, d).showMove(listOf(a, b))
     assertEquals(listOf(a, b), planner.path)
     assertEquals(listOf(a, b, c, d), planner.selectedLine)
     assertEquals(listOf(a, b, c), planner.next().path)
@@ -62,7 +63,7 @@ class ConditionalPlannerTest {
 
   @Test
   fun `changing a reply asks first only when moves would be lost`() {
-    val planner = open().playAll(a, b, c, d).select(listOf(a, b, c, d))
+    val planner = open().playAll(a, b, c, d)
       .previous().previous().previous()
     val asking = planner.play(e)
     assertEquals(ReplyChange(b, e), asking.replyChange)
@@ -70,17 +71,6 @@ class ConditionalPlannerTest {
     assertEquals(listOf(listOf(a, e)), asking.confirmReplyChange().lines)
     assertEquals(planner, asking.dismissReplyChange())
     assertNull(open().playAll(a, b).previous().play(e).replyChange)
-  }
-
-  @Test
-  fun `deleting the selected line returns to the first remaining one`() {
-    val planner = open().playAll(a, b).previous().previous().playAll(e, d).deleteSelectedLine()
-    assertEquals(listOf(listOf(a, b)), planner.lines)
-    assertEquals(listOf(a, b), planner.selectedLine)
-    assertEquals(emptyList(), planner.path)
-    val empty = planner.deleteSelectedLine()
-    assertTrue(empty.lines.isEmpty())
-    assertFalse(empty.canDeleteLine)
   }
 
   @Test
@@ -101,7 +91,7 @@ class ConditionalPlannerTest {
     val asking = planner.removeShownMove()
     assertTrue(asking.confirmingRemoval)
     assertTrue(asking.isBlocked)
-    assertFalse(asking.removalAffectsOtherLines)
+    assertEquals(1, asking.linesAffectedByRemoval)
     assertEquals(planner.draft, asking.draft)
     assertEquals(planner, asking.dismissRemoval())
     val removed = asking.confirmRemoval()
@@ -114,7 +104,7 @@ class ConditionalPlannerTest {
   fun `removing a move shared with another line says so`() {
     val planner = open().playAll(a, b, c).previous().play(e).previous().removeShownMove()
     assertTrue(planner.confirmingRemoval)
-    assertTrue(planner.removalAffectsOtherLines)
+    assertEquals(2, planner.linesAffectedByRemoval)
     assertEquals(listOf(listOf(a)), planner.confirmRemoval().lines)
   }
 
@@ -130,11 +120,6 @@ class ConditionalPlannerTest {
     assertEquals(listOf(listOf(a, b, c, d)), planner.lines)
     assertEquals(listOf(a, b, c, d), planner.selectedLine)
     assertEquals(listOf(a, b), planner.path)
-  }
-
-  @Test
-  fun `undoing every edit leaves nothing to save`() {
-    assertFalse(open().playAll(a, b).deleteSelectedLine().hasChanges)
   }
 
   @Test
@@ -156,5 +141,50 @@ class ConditionalPlannerTest {
     val planner = open(saved, Variation(10, listOf(a, e, c)), shown = 13)
     assertFalse(planner.hasChanges)
     assertEquals(listOf(a), planner.path)
+  }
+
+  @Test
+  fun `showing a move on another line selects that line`() {
+    val planner = open().playAll(a, b, c, d).previous().previous().playAll(e, f)
+    val shown = planner.showMove(listOf(a, b, c))
+    assertEquals(listOf(a, b, c, d), shown.selectedLine)
+    assertEquals(listOf(a, b, c, d), shown.next().path)
+  }
+
+  @Test
+  fun `going back to the current position keeps the selected line`() {
+    val planner = open().playAll(a, b, c, d).previous().previous().playAll(e, f).showMove(emptyList())
+    assertEquals(emptyList(), planner.path)
+    assertEquals(listOf(a, b, e, f), planner.next().next().next().next().path)
+  }
+
+  @Test
+  fun `only moves already there when the planner opens are folded`() {
+    val saved = open().playAll(a, b, c, d, e, f).draft
+    assertTrue(open().playAll(a, b, c, d, e, f).foldedMoves.isEmpty())
+    assertEquals(4, open(saved).foldedMoves.size)
+  }
+
+  @Test
+  fun `stepping into folded moves unfolds them for good`() {
+    val planner = open(open().playAll(a, b, c, d, e, f).draft)
+    assertEquals(4, planner.next().foldedMoves.size)
+    val inside = planner.next().next()
+    assertTrue(inside.foldedMoves.isEmpty())
+    assertTrue(inside.previous().previous().foldedMoves.isEmpty())
+  }
+
+  @Test
+  fun `unfolding keeps the shown move`() {
+    val planner = open(open().playAll(a, b, c, d, e, f).draft)
+    val unfolded = planner.unfold(listOf(a, b, c))
+    assertTrue(unfolded.foldedMoves.isEmpty())
+    assertEquals(planner.path, unfolded.path)
+  }
+
+  @Test
+  fun `opening inside a long stretch shows it unfolded`() {
+    val saved = open().playAll(a, b, c, d, e, f).draft
+    assertTrue(open(saved, Variation(10, listOf(a, b, c)), shown = 13).foldedMoves.isEmpty())
   }
 }

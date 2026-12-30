@@ -153,7 +153,7 @@
     <string name="game_button_next">Next</string>
     <string name="game_button_conditional">Conditional</string>
     <string name="game_button_discard_changes">Discard changes</string>
-    <string name="game_button_delete_line">Delete line</string>
+    <string name="game_button_remove">Remove</string>
     <string name="game_button_save">Save</string>
     <string name="game_conditional_title">Conditional moves</string>
     <string name="game_conditional_saving">Saving</string>
@@ -162,6 +162,9 @@
     <string name="game_conditional_prompt_next_move">Then what do you expect?</string>
     <string name="game_conditional_empty">No entries yet. Your reply is played automatically when your opponent makes the move you expected.\nStart planning by adding moves to the board.</string>
     <string name="game_conditional_remove_move">Remove %1$s</string>
+    <string name="game_conditional_show_move">Show %1$s, move %2$d</string>
+    <string name="game_conditional_show_folded_moves">Show %1$d more moves</string>
+    <string name="game_conditional_show_current_position">Show the current position</string>
     <string name="game_conditional_pass">Pass</string>
     <string name="game_conditional_change_reply_dialog_title">Change your reply?</string>
     <string name="game_conditional_change_reply_dialog_message">Replacing %1$s with %2$s also removes the moves planned after it.</string>
@@ -169,7 +172,7 @@
     <string name="game_conditional_change_reply_dialog_confirm">REPLACE</string>
     <string name="game_conditional_remove_dialog_title">Remove %1$s?</string>
     <string name="game_conditional_remove_dialog_message">This also removes the moves planned after it.</string>
-    <string name="game_conditional_remove_dialog_message_shared">This also removes the moves planned after it, in every line that shares it.</string>
+    <string name="game_conditional_remove_dialog_message_shared">This also removes the moves planned after it, in %1$d lines.</string>
     <string name="game_conditional_remove_dialog_confirm">REMOVE</string>
     <string name="game_conditional_discard_dialog_title">Discard changes?</string>
     <string name="game_conditional_discard_dialog_message">Previously saved plans will be restored.</string>

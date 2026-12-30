@@ -79,7 +79,7 @@ fun BottomBar(
               tint = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = it.labelResId?.let { resId -> stringResource(resId) } ?: it.label,
+              text = it.labelResId?.let { resId -> stringResource(resId, *it.labelArgs.toTypedArray()) } ?: it.label,
               fontFamily = FontFamily.Default,
               fontWeight = FontWeight.Bold,
               fontSize = 8.sp,
@@ -138,6 +138,7 @@ interface BottomBarButton {
 
   /** Optional string resource for [label]. When set, it is resolved and takes precedence. */
   val labelResId: StringResource? get() = null
+  val labelArgs: List<Any> get() = emptyList()
   val repeatable: Boolean
   val enabled: Boolean
   val bubbleText: String?
