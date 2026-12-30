@@ -57,6 +57,8 @@ import org.jetbrains.compose.resources.stringResource
 private const val SHARED_MOVE_ALPHA = .62f
 private val EARLIER_MOVES_FADE = 72.dp
 private val LATER_MOVES_FADE = 48.dp
+private val blackStoneBrush = Brush.verticalGradient(listOf(Color(0xFF757575), Color(0xFF1C1C1C)))
+private val whiteStoneBrush = Brush.verticalGradient(listOf(Color.White, Color(0xFFD9DBE6)))
 
 @Composable
 fun ConditionalMovesPrompt(planner: ConditionalPlanner, modifier: Modifier = Modifier) {
@@ -204,7 +206,7 @@ private fun Stone(color: StoneType, size: Dp) {
   Box(
     Modifier
       .size(size)
-      .background(if (color == StoneType.BLACK) Color.Black else Color.White, CircleShape)
+      .background(if (color == StoneType.BLACK) blackStoneBrush else whiteStoneBrush, CircleShape)
       .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
   )
 }
