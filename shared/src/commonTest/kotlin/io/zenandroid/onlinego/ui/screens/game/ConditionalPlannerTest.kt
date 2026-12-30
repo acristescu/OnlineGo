@@ -52,6 +52,15 @@ class ConditionalPlannerTest {
   }
 
   @Test
+  fun `showing a move jumps to it and keeps the line selected`() {
+    val planner = open().playAll(a, b, c, d).showMove(1)
+    assertEquals(listOf(a, b), planner.path)
+    assertEquals(listOf(a, b, c, d), planner.selectedLine)
+    assertEquals(listOf(a, b, c), planner.next().path)
+    assertEquals(listOf(listOf(a, b, c, d), listOf(a, b, e)), planner.play(e).lines)
+  }
+
+  @Test
   fun `changing a reply asks first only when moves would be lost`() {
     val planner = open().playAll(a, b, c, d).select(listOf(a, b, c, d))
       .previous().previous().previous()

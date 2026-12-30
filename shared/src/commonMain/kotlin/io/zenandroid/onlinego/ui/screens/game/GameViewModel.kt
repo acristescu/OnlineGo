@@ -133,6 +133,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
@@ -1181,6 +1182,7 @@ class GameViewModel(
 
       UserUndoDialogDismiss -> userUndoDialogShowing = false
       is ConditionalLineSelected -> editPlanner { it.select(action.line) }
+      is ConditionalMoveSelected -> editPlanner { it.showMove(action.index) }
       ConditionalMoveRemoved -> editPlanner { it.removeShownMove() }
       PlannerExit -> exitPlanner()
       DiscardChangesDialogConfirm -> planner = null
@@ -1585,6 +1587,7 @@ sealed interface UserAction {
   object UserUndoDialogConfirm : UserAction
   object UserUndoDialogDismiss : UserAction
   class ConditionalLineSelected(val line: List<Cell>) : UserAction
+  class ConditionalMoveSelected(val index: Int) : UserAction
   object ConditionalMoveRemoved : UserAction
   object PlannerExit : UserAction
   object DiscardChangesDialogConfirm : UserAction

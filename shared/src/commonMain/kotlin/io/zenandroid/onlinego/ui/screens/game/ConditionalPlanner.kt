@@ -51,6 +51,8 @@ data class ConditionalPlanner(
 
   fun select(line: List<Cell>) = copy(selectedLine = line, path = line)
 
+  fun showMove(index: Int) = copy(path = selectedLine.take(index + 1))
+
   fun deleteSelectedLine() = withDraft(draft.deleteLine(selectedLine), emptyList())
 
   fun removeShownMove(): ConditionalPlanner =

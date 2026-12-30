@@ -3,10 +3,10 @@ package io.zenandroid.onlinego.ui.screens.game.composables
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,13 +32,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,6 +67,9 @@ import io.zenandroid.onlinego.ui.screens.game.ConditionalPlanner
 import org.jetbrains.compose.resources.stringResource
 
 private const val SHARED_MOVE_ALPHA = .62f
+private val LINE_HEIGHT = 52.dp
+private val MOVE_SPACING = 5.dp
+private val REMOVABLE_MOVE_SIZE = 40.dp
 private val EARLIER_MOVES_FADE = 72.dp
 private val LATER_MOVES_FADE = 48.dp
 private val blackStoneBrush = Brush.verticalGradient(listOf(Color(0xFF757575), Color(0xFF1C1C1C)))
@@ -102,6 +108,7 @@ fun ConditionalMovesList(
   planner: ConditionalPlanner,
   boardHeight: Int,
   onLineSelected: (List<Cell>) -> Unit,
+  onMoveSelected: (Int) -> Unit,
   onMoveRemoved: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -131,7 +138,8 @@ fun ConditionalMovesList(
         selected = index == selectedIndex,
         opponentColor = planner.opponentColor,
         boardHeight = boardHeight,
-        onClick = { onLineSelected(line) },
+        onClick = { if (index != selectedIndex) onLineSelected(line) },
+        onMoveSelected = onMoveSelected,
         onMoveRemoved = onMoveRemoved,
       )
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -148,40 +156,46 @@ private fun ConditionalLine(
   opponentColor: StoneType,
   boardHeight: Int,
   onClick: () -> Unit,
+  onMoveSelected: (Int) -> Unit,
   onMoveRemoved: () -> Unit,
 ) {
   val scrollState = rememberScrollState()
-  var shownMoveEnd by remember { mutableFloatStateOf(0f) }
-  val laterMovesFade = with(LocalDensity.current) { LATER_MOVES_FADE.toPx() }
+  var shownMoveBounds by remember(shownMovesCount) { mutableStateOf<Rect?>(null) }
+  val density = LocalDensity.current
+  val earlierMovesFade = with(density) { EARLIER_MOVES_FADE.toPx() }
+  val laterMovesFade = with(density) { LATER_MOVES_FADE.toPx() }
 
-  LaunchedEffect(shownMovesCount, shownMoveEnd, scrollState.maxValue, scrollState.viewportSize) {
-    scrollState.scrollTo(
-      if (shownMovesCount in 1 until line.size) {
-        (shownMoveEnd + laterMovesFade - scrollState.viewportSize).toInt().coerceAtLeast(0)
-      } else {
-        scrollState.maxValue
+  LaunchedEffect(shownMovesCount, shownMoveBounds, scrollState.maxValue, scrollState.viewportSize) {
+    if (shownMovesCount in 1 until line.size) {
+      shownMoveBounds?.let {
+        scrollState.scrollTo(
+          scrollState.value
+            .coerceAtMost((it.left - earlierMovesFade).toInt())
+            .coerceAtLeast((it.right + laterMovesFade - scrollState.viewportSize).toInt())
+        )
       }
-    )
+    } else {
+      scrollState.scrollTo(scrollState.maxValue)
+    }
   }
 
   Box(
     contentAlignment = Alignment.CenterStart,
     modifier = Modifier
       .fillMaxWidth()
-      .heightIn(min = 52.dp)
+      .heightIn(min = LINE_HEIGHT)
       .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
       .selectable(selected = selected, onClick = onClick)
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
       modifier = Modifier
         .fadingEdges(
           start = { minOf(scrollState.value.toFloat(), EARLIER_MOVES_FADE.toPx()) },
           end = { minOf((scrollState.maxValue - scrollState.value).toFloat(), LATER_MOVES_FADE.toPx()) },
         )
         .horizontalScroll(scrollState, overscrollEffect = null)
-        .padding(horizontal = 16.dp)
+        .padding(horizontal = 16.dp - MOVE_SPACING)
     ) {
       line.forEachIndexed { index, move ->
         val color = if (index % 2 == 0) opponentColor else opponentColor.opponent
@@ -191,7 +205,9 @@ private fun ConditionalLine(
             color = color,
             boardHeight = boardHeight,
             onRemove = onMoveRemoved,
-            modifier = Modifier.onPlaced { shownMoveEnd = it.boundsInParent().right }
+            modifier = Modifier
+              .padding(horizontal = MOVE_SPACING)
+              .onPlaced { shownMoveBounds = it.boundsInParent() }
           )
         } else {
           PlannedMove(
@@ -199,7 +215,19 @@ private fun ConditionalLine(
             color = color,
             selected = selected,
             boardHeight = boardHeight,
-            modifier = Modifier.alpha(if (index < sharedMovesCount) SHARED_MOVE_ALPHA else 1f)
+            modifier = Modifier
+              .alpha(if (index < sharedMovesCount) SHARED_MOVE_ALPHA else 1f)
+              .then(
+                if (selected) {
+                  Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onMoveSelected(index) }
+                } else {
+                  Modifier
+                }
+              )
+              .heightIn(min = LINE_HEIGHT)
+              .padding(horizontal = MOVE_SPACING)
           )
         }
       }
@@ -217,8 +245,7 @@ private fun RemovableMove(
 ) {
   val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
   Surface(
-    onClick = onRemove,
-    modifier = modifier,
+    modifier = modifier.height(REMOVABLE_MOVE_SIZE),
     shape = RoundedCornerShape(8.dp),
     color = contentColor.copy(alpha = .12f),
     contentColor = contentColor,
@@ -226,21 +253,21 @@ private fun RemovableMove(
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.height(IntrinsicSize.Min)
     ) {
       PlannedMove(
         move = move,
         color = color,
         selected = true,
         boardHeight = boardHeight,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+        modifier = Modifier.padding(horizontal = 8.dp)
       )
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
           .fillMaxHeight()
+          .width(REMOVABLE_MOVE_SIZE)
           .background(contentColor.copy(alpha = .2f))
-          .padding(horizontal = 7.dp)
+          .clickable(onClick = onRemove)
       ) {
         Icon(
           imageVector = Icons.Default.Clear,

@@ -188,6 +188,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
@@ -369,6 +370,7 @@ fun GameContent(
           planner = it,
           boardHeight = state.gameHeight,
           onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
+          onMoveSelected = { index -> onUserAction(ConditionalMoveSelected(index)) },
           onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
           modifier = Modifier
             .weight(1f)
@@ -429,6 +431,7 @@ fun GameContent(
               planner = it,
               boardHeight = state.gameHeight,
               onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
+              onMoveSelected = { index -> onUserAction(ConditionalMoveSelected(index)) },
               onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
               modifier = Modifier
                 .weight(1f)
