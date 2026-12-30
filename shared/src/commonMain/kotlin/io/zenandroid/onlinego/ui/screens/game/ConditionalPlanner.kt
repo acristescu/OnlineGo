@@ -33,11 +33,18 @@ data class ConditionalPlanner(
   val linesAffectedByRemoval: Int get() = draft.linesThrough(path).size
   private val removalAffectsLaterMoves: Boolean
     get() = path.isNotEmpty() && draft.linesThrough(path).any { it.size > path.size }
+  private val isBeforeUnansweredMove: Boolean
+    get() = !isReplyNext && selectedLine.size == path.size + 1
   val variation: Variation get() = Variation(rootMoveNumber, path)
 
   fun play(move: Cell): ConditionalPlanner {
     val lostReply = draft.replyLostByPlaying(path, move)
-    return if (lostReply != null) copy(replyChange = ReplyChange(lostReply, move)) else playNow(move)
+    return when {
+      lostReply != null -> copy(replyChange = ReplyChange(lostReply, move))
+      isBeforeUnansweredMove && move !in draft.plannedMovesAfter(path) ->
+        withDraft(draft.replaceLastMove(selectedLine, move), path + move)
+      else -> playNow(move)
+    }
   }
 
   fun confirmReplyChange(): ConditionalPlanner =

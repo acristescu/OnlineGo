@@ -45,6 +45,28 @@ class ConditionalPlannerTest {
   }
 
   @Test
+  fun `stepping back from an unanswered move and playing elsewhere replaces it`() {
+    val planner = open().playAll(a, b, c).previous().play(e)
+    assertEquals(listOf(listOf(a, b, e)), planner.lines)
+    assertEquals(listOf(a, b, e), planner.path)
+    assertEquals(listOf(listOf(e)), open().play(a).previous().play(e).lines)
+  }
+
+  @Test
+  fun `replacing an unanswered move keeps the other lines and their order`() {
+    val saved = open().playAll(a, b, c).draft.play(listOf(a, b), d).play(listOf(a, b, d), e)
+    val planner = open(saved).showMove(listOf(a, b, c)).previous().play(f)
+    assertEquals(listOf(listOf(a, b, f), listOf(a, b, d, e)), planner.lines)
+  }
+
+  @Test
+  fun `going to a move that is already planned keeps the unanswered one`() {
+    val planner = open().playAll(a, b, c, d).previous().previous().play(e).previous()
+    assertEquals(planner.lines, planner.play(c).lines)
+    assertEquals(planner.lines, planner.play(e).lines)
+  }
+
+  @Test
   fun `next follows the selected line`() {
     val planner = open().playAll(a, b).previous()
     assertTrue(planner.canGoForward)
@@ -102,7 +124,7 @@ class ConditionalPlannerTest {
 
   @Test
   fun `removing a move shared with another line says so`() {
-    val planner = open().playAll(a, b, c).previous().play(e).previous().removeShownMove()
+    val planner = open().playAll(a, b, c, d).previous().previous().play(e).previous().removeShownMove()
     assertTrue(planner.confirmingRemoval)
     assertEquals(2, planner.linesAffectedByRemoval)
     assertEquals(listOf(listOf(a)), planner.confirmRemoval().lines)
@@ -133,6 +155,12 @@ class ConditionalPlannerTest {
   @Test
   fun `an explored line from an earlier position is left out`() {
     assertTrue(open(explored = Variation(8, listOf(a, b)), shown = 10).lines.isEmpty())
+  }
+
+  @Test
+  fun `an explored line never replaces a saved unanswered move`() {
+    val saved = open().play(a).draft
+    assertEquals(listOf(listOf(a), listOf(e)), open(saved, Variation(10, listOf(e)), shown = 11).lines)
   }
 
   @Test

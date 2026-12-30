@@ -38,6 +38,16 @@ data class ConditionalMoveTree(val branches: Map<Cell, Branch> = emptyMap()) {
     return ConditionalMoveTree(branches + (expected to updated))
   }
 
+  fun replaceLastMove(line: List<Cell>, move: Cell): ConditionalMoveTree = ConditionalMoveTree(
+    branches.entries.associate { (expected, branch) ->
+      when {
+        expected != line.firstOrNull() -> expected to branch
+        line.size == 1 -> move to Branch()
+        else -> expected to branch.copy(next = branch.next.replaceLastMove(line.drop(2), move))
+      }
+    }
+  )
+
   fun lineThrough(path: List<Cell>): List<Cell> =
     lines.firstOrNull { it.take(path.size) == path } ?: path
 
