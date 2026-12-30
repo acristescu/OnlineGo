@@ -47,13 +47,17 @@ data class ConditionalMoveTree(val branches: Map<Cell, Branch> = emptyMap()) {
     else -> branches[path.first()]?.next?.expectedMovesAfter(path.drop(2)).orEmpty()
   }
 
-  fun replyLostByPlaying(path: List<Cell>, move: Cell): Cell? {
+  fun replyTo(path: List<Cell>): Cell? = branchAt(path)?.reply
+
+  fun replyLostByPlaying(path: List<Cell>, move: Cell): Cell? =
+    branchAt(path)?.takeUnless { it.next.isEmpty }?.reply?.takeIf { it != move }
+
+  private fun branchAt(path: List<Cell>): Branch? {
     val branch = path.firstOrNull()?.let { branches[it] }
     return when {
-      branch == null || path.size % 2 == 0 -> null
-      path.size > 1 -> branch.next.replyLostByPlaying(path.drop(2), move)
-      branch.next.isEmpty -> null
-      else -> branch.reply.takeIf { it != move }
+      path.size % 2 == 0 -> null
+      path.size == 1 -> branch
+      else -> branch?.next?.branchAt(path.drop(2))
     }
   }
 

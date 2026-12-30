@@ -247,7 +247,8 @@ class OGSWebSocketService(
         chatFlow = observeEvent("game/$id/chat").parseJSON(),
         undoRequestedFlow = observeEvent("game/$id/undo_requested").parseJSON(),
         removedStonesAcceptedFlow = observeEvent("game/$id/removed_stones_accepted").parseJSON(),
-        undoAcceptedFlow = observeEvent("game/$id/undo_accepted").parseJSON()
+        undoAcceptedFlow = observeEvent("game/$id/undo_accepted").parseJSON(),
+        conditionalMovesFlow = observeEvent("game/$id/conditional_moves").parseJSON()
       ).apply {
         emitGameConnection(id, includeChat)
         gameConnections[id] = this

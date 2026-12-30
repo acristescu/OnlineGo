@@ -7,12 +7,14 @@
 
 package io.zenandroid.onlinego.data.ogs
 
+import io.zenandroid.onlinego.data.model.ConditionalMoveTree
 import io.zenandroid.onlinego.data.model.local.Score
 import io.zenandroid.onlinego.data.model.local.Time
 import io.zenandroid.onlinego.data.model.ogs.OGSPlayer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class Scores(
@@ -85,6 +87,17 @@ data class Move(
   val move_number: Int,
   val move: MutableList<Any?>
 )
+
+@Serializable
+data class ConditionalMovesUpdate(
+  val player_id: Long? = null,
+  val move_number: Int = 0,
+  val moves: JsonElement? = null,
+  val conditional_moves: JsonElement? = null,
+) {
+  val tree: ConditionalMoveTree
+    get() = ConditionalMoveTree.decode(moves ?: conditional_moves)
+}
 
 //{"removed":true,"stones":"cidadfdgdieaeceifafhfighgihfhghhhiifigihii","all_removed":"daeafaecdfhfifdghgigfhghhhihcidieifigihiii"}
 @Serializable
