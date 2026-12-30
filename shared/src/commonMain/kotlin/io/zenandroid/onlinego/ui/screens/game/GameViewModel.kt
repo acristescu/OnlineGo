@@ -132,6 +132,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
@@ -151,6 +152,8 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.PassDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlayerDetailsDialogDismissed
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerClosedDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerExit
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogConfirm
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ResignDialogConfirm
@@ -666,7 +669,7 @@ class GameViewModel(
         limit = planner.rootMoveNumber + planner.path.size,
         variation = planner.variation,
       ).copy(
-        customMarks = planner.draft.expectedMovesAfter(planner.path).mapIndexed { index, cell ->
+        customMarks = planner.draft.plannedMovesAfter(planner.path).mapIndexed { index, cell ->
           Mark(cell, "ABCDEFGH"[index % 8].toString(), null)
         }.toSet(),
         variation = planner.path,
@@ -693,6 +696,10 @@ class GameViewModel(
       explored = currentVariation,
       shownMoveNumber = analysisShownMoveNumber,
     )
+  }
+
+  private fun editPlanner(edit: (ConditionalPlanner) -> ConditionalPlanner) {
+    planner = planner?.let { if (it.isBlocked) it else edit(it) }
   }
 
   private fun exitPlanner() {
@@ -1173,10 +1180,13 @@ class GameViewModel(
       }
 
       UserUndoDialogDismiss -> userUndoDialogShowing = false
-      is ConditionalLineSelected -> planner = planner?.select(action.line)
+      is ConditionalLineSelected -> editPlanner { it.select(action.line) }
+      ConditionalMoveRemoved -> editPlanner { it.removeShownMove() }
       PlannerExit -> exitPlanner()
       DiscardChangesDialogConfirm -> planner = null
       DiscardChangesDialogDismiss -> planner = planner?.copy(confirmingDiscard = false)
+      RemovalDialogConfirm -> planner = planner?.confirmRemoval()
+      RemovalDialogDismiss -> planner = planner?.dismissRemoval()
       ReplyChangeDialogConfirm -> planner = planner?.confirmReplyChange()
       ReplyChangeDialogDismiss -> planner = planner?.dismissReplyChange()
       SaveFailedDialogDismiss -> planner = planner?.copy(saveFailed = false)
@@ -1575,9 +1585,12 @@ sealed interface UserAction {
   object UserUndoDialogConfirm : UserAction
   object UserUndoDialogDismiss : UserAction
   class ConditionalLineSelected(val line: List<Cell>) : UserAction
+  object ConditionalMoveRemoved : UserAction
   object PlannerExit : UserAction
   object DiscardChangesDialogConfirm : UserAction
   object DiscardChangesDialogDismiss : UserAction
+  object RemovalDialogConfirm : UserAction
+  object RemovalDialogDismiss : UserAction
   object ReplyChangeDialogConfirm : UserAction
   object ReplyChangeDialogDismiss : UserAction
   object SaveFailedDialogDismiss : UserAction

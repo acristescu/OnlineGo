@@ -41,10 +41,10 @@ data class ConditionalMoveTree(val branches: Map<Cell, Branch> = emptyMap()) {
   fun lineThrough(path: List<Cell>): List<Cell> =
     lines.firstOrNull { it.take(path.size) == path } ?: path
 
-  fun expectedMovesAfter(path: List<Cell>): Set<Cell> = when {
-    path.size % 2 == 1 -> emptySet()
+  fun plannedMovesAfter(path: List<Cell>): Set<Cell> = when {
+    path.size % 2 == 1 -> setOfNotNull(replyTo(path))
     path.isEmpty() -> branches.keys
-    else -> branches[path.first()]?.next?.expectedMovesAfter(path.drop(2)).orEmpty()
+    else -> branches[path.first()]?.next?.plannedMovesAfter(path.drop(2)).orEmpty()
   }
 
   fun replyTo(path: List<Cell>): Cell? = branchAt(path)?.reply
@@ -68,6 +68,21 @@ data class ConditionalMoveTree(val branches: Map<Cell, Branch> = emptyMap()) {
     val next = if (remaining.isEmpty()) EMPTY else branch.next.deleteLine(remaining)
     return ConditionalMoveTree(
       if (next.isEmpty) branches - expected else branches + (expected to branch.copy(next = next))
+    )
+  }
+
+  fun linesThrough(path: List<Cell>): List<List<Cell>> =
+    lines.filter { it.take(path.size) == path }
+
+  fun removeMoveAt(path: List<Cell>): ConditionalMoveTree {
+    val expected = path.firstOrNull() ?: return this
+    val branch = branches[expected] ?: return this
+    return ConditionalMoveTree(
+      when (path.size) {
+        1 -> branches - expected
+        2 -> branches + (expected to Branch())
+        else -> branches + (expected to branch.copy(next = branch.next.removeMoveAt(path.drop(2))))
+      }
     )
   }
 

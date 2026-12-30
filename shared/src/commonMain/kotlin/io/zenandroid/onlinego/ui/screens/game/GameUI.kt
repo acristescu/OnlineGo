@@ -90,6 +90,10 @@ import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_confirm
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_dismiss
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_message
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_confirm
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_message_shared
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_save_failed_dialog_message
 import io.zenandroid.onlinego.resources.game_conditional_save_failed_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_title
@@ -183,6 +187,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveRemoved
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalLineSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
@@ -202,6 +207,8 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.PassDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlayerDetailsDialogDismissed
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerClosedDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerExit
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogConfirm
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ResignDialogConfirm
@@ -362,6 +369,7 @@ fun GameContent(
           planner = it,
           boardHeight = state.gameHeight,
           onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
+          onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
           modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
@@ -421,6 +429,7 @@ fun GameContent(
               planner = it,
               boardHeight = state.gameHeight,
               onLineSelected = { line -> onUserAction(ConditionalLineSelected(line)) },
+              onMoveRemoved = { onUserAction(ConditionalMoveRemoved) },
               modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -595,6 +604,20 @@ fun GameContent(
       onConfirm = { onUserAction(ReplyChangeDialogConfirm) },
       dismiss = stringResource(Res.string.game_conditional_change_reply_dialog_dismiss, currentReply),
       onDismiss = { onUserAction(ReplyChangeDialogDismiss) },
+    )
+  }
+  planner?.path?.lastOrNull()?.takeIf { planner.confirmingRemoval }?.let {
+    val move = moveLabel(it, state.gameHeight)
+    ConditionalMovesDialog(
+      title = stringResource(Res.string.game_conditional_remove_dialog_title, move),
+      message = stringResource(
+        if (planner.removalAffectsOtherLines) Res.string.game_conditional_remove_dialog_message_shared
+        else Res.string.game_conditional_remove_dialog_message
+      ),
+      confirm = stringResource(Res.string.game_conditional_remove_dialog_confirm),
+      onConfirm = { onUserAction(RemovalDialogConfirm) },
+      dismiss = stringResource(Res.string.game_conditional_change_reply_dialog_dismiss, move),
+      onDismiss = { onUserAction(RemovalDialogDismiss) },
     )
   }
   if (planner?.confirmingDiscard == true) {

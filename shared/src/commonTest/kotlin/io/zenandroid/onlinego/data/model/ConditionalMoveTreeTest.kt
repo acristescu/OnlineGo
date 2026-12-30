@@ -57,8 +57,28 @@ class ConditionalMoveTreeTest {
   fun `branching keeps the shared moves in both lines`() {
     val tree = treeOf(listOf(a, b, c, d), listOf(a, b, e, f))
     assertEquals(listOf(listOf(a, b, c, d), listOf(a, b, e, f)), tree.lines)
-    assertEquals(setOf(c, e), tree.expectedMovesAfter(listOf(a, b)))
-    assertEquals(emptySet(), tree.expectedMovesAfter(listOf(a)))
+    assertEquals(setOf(c, e), tree.plannedMovesAfter(listOf(a, b)))
+    assertEquals(setOf(b), tree.plannedMovesAfter(listOf(a)))
+    assertEquals(setOf(f), tree.plannedMovesAfter(listOf(a, b, e)))
+    assertEquals(emptySet(), treeOf(listOf(a)).plannedMovesAfter(listOf(a)))
+  }
+
+  @Test
+  fun `removing a last move shortens only that line`() {
+    val tree = treeOf(listOf(a, b, c, d), listOf(a, b, e, f))
+    val withoutReply = tree.removeMoveAt(listOf(a, b, c, d))
+    assertEquals(listOf(listOf(a, b, c), listOf(a, b, e, f)), withoutReply.lines)
+    assertEquals(listOf(listOf(a, b, e, f)), withoutReply.removeMoveAt(listOf(a, b, c)).lines)
+    assertTrue(treeOf(listOf(a)).removeMoveAt(listOf(a)).isEmpty)
+    assertEquals(tree, tree.removeMoveAt(emptyList()))
+  }
+
+  @Test
+  fun `removing an earlier move removes everything planned after it`() {
+    val tree = treeOf(listOf(a, b, c, d), listOf(a, b, e, f), listOf(f, e))
+    assertEquals(listOf(listOf(a, b, e, f), listOf(f, e)), tree.removeMoveAt(listOf(a, b, c)).lines)
+    assertEquals(listOf(listOf(a), listOf(f, e)), tree.removeMoveAt(listOf(a, b)).lines)
+    assertEquals(listOf(listOf(f, e)), tree.removeMoveAt(listOf(a)).lines)
   }
 
   @Test

@@ -75,6 +75,55 @@ class ConditionalPlannerTest {
   }
 
   @Test
+  fun `removing moves one by one walks back to an empty plan`() {
+    val shorter = open().playAll(a, b, c).removeShownMove()
+    assertEquals(listOf(listOf(a, b)), shorter.lines)
+    assertEquals(listOf(a, b), shorter.path)
+    assertTrue(shorter.removeShownMove().isReplyNext)
+    val empty = shorter.removeShownMove().removeShownMove()
+    assertTrue(empty.lines.isEmpty())
+    assertEquals(emptyList(), empty.path)
+    assertFalse(empty.hasChanges)
+  }
+
+  @Test
+  fun `removing an earlier move asks first and then removes the moves after it`() {
+    val planner = open().playAll(a, b, c, d).previous().previous()
+    val asking = planner.removeShownMove()
+    assertTrue(asking.confirmingRemoval)
+    assertTrue(asking.isBlocked)
+    assertFalse(asking.removalAffectsOtherLines)
+    assertEquals(planner.draft, asking.draft)
+    assertEquals(planner, asking.dismissRemoval())
+    val removed = asking.confirmRemoval()
+    assertEquals(listOf(listOf(a)), removed.lines)
+    assertEquals(listOf(a), removed.path)
+    assertFalse(removed.isBlocked)
+  }
+
+  @Test
+  fun `removing a move shared with another line says so`() {
+    val planner = open().playAll(a, b, c).previous().play(e).previous().removeShownMove()
+    assertTrue(planner.confirmingRemoval)
+    assertTrue(planner.removalAffectsOtherLines)
+    assertEquals(listOf(listOf(a)), planner.confirmRemoval().lines)
+  }
+
+  @Test
+  fun `there is nothing to remove before the first move`() {
+    val planner = open().playAll(a, b).previous().previous()
+    assertEquals(planner, planner.removeShownMove())
+  }
+
+  @Test
+  fun `removing the move that set a line apart selects the line it came from`() {
+    val planner = open().playAll(a, b, c, d).previous().previous().play(e).removeShownMove()
+    assertEquals(listOf(listOf(a, b, c, d)), planner.lines)
+    assertEquals(listOf(a, b, c, d), planner.selectedLine)
+    assertEquals(listOf(a, b), planner.path)
+  }
+
+  @Test
   fun `undoing every edit leaves nothing to save`() {
     assertFalse(open().playAll(a, b).deleteSelectedLine().hasChanges)
   }

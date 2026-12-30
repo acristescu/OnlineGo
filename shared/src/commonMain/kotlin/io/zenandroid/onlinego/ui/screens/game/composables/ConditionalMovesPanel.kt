@@ -1,11 +1,14 @@
 package io.zenandroid.onlinego.ui.screens.game.composables
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +20,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +59,7 @@ import io.zenandroid.onlinego.resources.game_conditional_pass
 import io.zenandroid.onlinego.resources.game_conditional_prompt_first_move
 import io.zenandroid.onlinego.resources.game_conditional_prompt_next_move
 import io.zenandroid.onlinego.resources.game_conditional_prompt_reply
+import io.zenandroid.onlinego.resources.game_conditional_remove_move
 import io.zenandroid.onlinego.ui.screens.game.ConditionalPlanner
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,6 +102,7 @@ fun ConditionalMovesList(
   planner: ConditionalPlanner,
   boardHeight: Int,
   onLineSelected: (List<Cell>) -> Unit,
+  onMoveRemoved: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   if (planner.lines.isEmpty()) {
@@ -122,6 +132,7 @@ fun ConditionalMovesList(
         opponentColor = planner.opponentColor,
         boardHeight = boardHeight,
         onClick = { onLineSelected(line) },
+        onMoveRemoved = onMoveRemoved,
       )
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -137,6 +148,7 @@ private fun ConditionalLine(
   opponentColor: StoneType,
   boardHeight: Int,
   onClick: () -> Unit,
+  onMoveRemoved: () -> Unit,
 ) {
   val scrollState = rememberScrollState()
   var shownMoveEnd by remember { mutableFloatStateOf(0f) }
@@ -161,6 +173,7 @@ private fun ConditionalLine(
       .selectable(selected = selected, onClick = onClick)
   ) {
     Row(
+      verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       modifier = Modifier
         .fadingEdges(
@@ -171,28 +184,97 @@ private fun ConditionalLine(
         .padding(horizontal = 16.dp)
     ) {
       line.forEachIndexed { index, move ->
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
-          modifier = Modifier
-            .alpha(if (index < sharedMovesCount) SHARED_MOVE_ALPHA else 1f)
-            .onPlaced {
-              if (index == shownMovesCount - 1) shownMoveEnd = it.boundsInParent().right
-            }
-        ) {
-          Stone(
-            color = if (index % 2 == 0) opponentColor else opponentColor.opponent,
-            size = 14.dp
+        val color = if (index % 2 == 0) opponentColor else opponentColor.opponent
+        if (index == shownMovesCount - 1) {
+          RemovableMove(
+            move = move,
+            color = color,
+            boardHeight = boardHeight,
+            onRemove = onMoveRemoved,
+            modifier = Modifier.onPlaced { shownMoveEnd = it.boundsInParent().right }
           )
-          Text(
-            text = moveLabel(move, boardHeight),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        } else {
+          PlannedMove(
+            move = move,
+            color = color,
+            selected = selected,
+            boardHeight = boardHeight,
+            modifier = Modifier.alpha(if (index < sharedMovesCount) SHARED_MOVE_ALPHA else 1f)
           )
         }
       }
     }
+  }
+}
+
+@Composable
+private fun RemovableMove(
+  move: Cell,
+  color: StoneType,
+  boardHeight: Int,
+  onRemove: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+  Surface(
+    onClick = onRemove,
+    modifier = modifier,
+    shape = RoundedCornerShape(8.dp),
+    color = contentColor.copy(alpha = .12f),
+    contentColor = contentColor,
+    border = BorderStroke(1.dp, contentColor.copy(alpha = .4f)),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = Modifier.height(IntrinsicSize.Min)
+    ) {
+      PlannedMove(
+        move = move,
+        color = color,
+        selected = true,
+        boardHeight = boardHeight,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+      )
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+          .fillMaxHeight()
+          .background(contentColor.copy(alpha = .2f))
+          .padding(horizontal = 7.dp)
+      ) {
+        Icon(
+          imageVector = Icons.Default.Clear,
+          contentDescription = stringResource(
+            Res.string.game_conditional_remove_move,
+            moveLabel(move, boardHeight)
+          ),
+          modifier = Modifier.size(16.dp)
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun PlannedMove(
+  move: Cell,
+  color: StoneType,
+  selected: Boolean,
+  boardHeight: Int,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    modifier = modifier
+  ) {
+    Stone(color = color, size = 14.dp)
+    Text(
+      text = moveLabel(move, boardHeight),
+      style = MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.Bold,
+      color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+    )
   }
 }
 
