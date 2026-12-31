@@ -83,12 +83,14 @@ import io.zenandroid.onlinego.resources.game_cancel_dialog_message
 import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_confirm
 import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_dismiss
 import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_change_own_move_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_closed_dialog_message
 import io.zenandroid.onlinego.resources.game_conditional_closed_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_confirm
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_dismiss
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_message_own_move
 import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_title
 import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_confirm
 import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_message
@@ -187,6 +189,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalCurrentPositionSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMovesUnfolded
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
@@ -368,6 +371,7 @@ fun GameContent(
         ConditionalMovesTree(
           planner = it,
           boardHeight = state.gameHeight,
+          onCurrentPositionSelected = { onUserAction(ConditionalCurrentPositionSelected) },
           onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
           onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
           modifier = Modifier
@@ -428,6 +432,7 @@ fun GameContent(
             ConditionalMovesTree(
               planner = it,
               boardHeight = state.gameHeight,
+              onCurrentPositionSelected = { onUserAction(ConditionalCurrentPositionSelected) },
               onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
               onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
               modifier = Modifier
@@ -594,7 +599,10 @@ fun GameContent(
   planner?.replyChange?.let { change ->
     val currentReply = moveLabel(change.from, state.gameHeight)
     ConditionalMovesDialog(
-      title = stringResource(Res.string.game_conditional_change_reply_dialog_title),
+      title = stringResource(
+        if (planner.isBeforeOwnMove) Res.string.game_conditional_change_own_move_dialog_title
+        else Res.string.game_conditional_change_reply_dialog_title
+      ),
       message = stringResource(
         Res.string.game_conditional_change_reply_dialog_message,
         currentReply,
@@ -606,7 +614,7 @@ fun GameContent(
       onDismiss = { onUserAction(ReplyChangeDialogDismiss) },
     )
   }
-  planner?.path?.lastOrNull()?.takeIf { planner.confirmingRemoval }?.let {
+  planner?.shownMoves?.lastOrNull()?.takeIf { planner.confirmingRemoval }?.let {
     val move = moveLabel(it, state.gameHeight)
     ConditionalMovesDialog(
       title = stringResource(Res.string.game_conditional_remove_dialog_title, move),
@@ -627,7 +635,10 @@ fun GameContent(
   if (planner?.confirmingDiscard == true) {
     ConditionalMovesDialog(
       title = stringResource(Res.string.game_conditional_discard_dialog_title),
-      message = stringResource(Res.string.game_conditional_discard_dialog_message),
+      message = stringResource(
+        if (planner.startsWithOwnMove) Res.string.game_conditional_discard_dialog_message_own_move
+        else Res.string.game_conditional_discard_dialog_message
+      ),
       confirm = stringResource(Res.string.game_conditional_discard_dialog_confirm),
       onConfirm = { onUserAction(DiscardChangesDialogConfirm) },
       dismiss = stringResource(Res.string.game_conditional_discard_dialog_dismiss),

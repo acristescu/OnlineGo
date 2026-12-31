@@ -52,9 +52,11 @@ import io.zenandroid.onlinego.data.model.StoneType
 import io.zenandroid.onlinego.gamelogic.Util
 import io.zenandroid.onlinego.resources.Res
 import io.zenandroid.onlinego.resources.game_conditional_empty
+import io.zenandroid.onlinego.resources.game_conditional_empty_own_move
 import io.zenandroid.onlinego.resources.game_conditional_pass
 import io.zenandroid.onlinego.resources.game_conditional_prompt_first_move
 import io.zenandroid.onlinego.resources.game_conditional_prompt_next_move
+import io.zenandroid.onlinego.resources.game_conditional_prompt_own_move
 import io.zenandroid.onlinego.resources.game_conditional_prompt_reply
 import io.zenandroid.onlinego.resources.game_conditional_show_current_position
 import io.zenandroid.onlinego.resources.game_conditional_show_folded_moves
@@ -99,12 +101,13 @@ fun ConditionalMovesPrompt(planner: ConditionalPlanner, modifier: Modifier = Mod
       .padding(horizontal = 16.dp)
   ) {
     Stone(
-      color = if (planner.isReplyNext) planner.opponentColor.opponent else planner.opponentColor,
+      color = if (planner.isReplyNext || planner.isBeforeOwnMove) planner.opponentColor.opponent else planner.opponentColor,
       size = 28.dp
     )
     Text(
       text = stringResource(
         when {
+          planner.isBeforeOwnMove -> Res.string.game_conditional_prompt_own_move
           planner.isReplyNext -> Res.string.game_conditional_prompt_reply
           planner.path.isEmpty() -> Res.string.game_conditional_prompt_first_move
           else -> Res.string.game_conditional_prompt_next_move
@@ -120,28 +123,32 @@ fun ConditionalMovesPrompt(planner: ConditionalPlanner, modifier: Modifier = Mod
 fun ConditionalMovesTree(
   planner: ConditionalPlanner,
   boardHeight: Int,
+  onCurrentPositionSelected: () -> Unit,
   onMoveSelected: (List<Cell>) -> Unit,
   onUnfold: (List<Cell>) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  if (planner.draft.isEmpty) {
+  if (planner.draft.isEmpty && planner.ownMove == null) {
     Text(
-      text = stringResource(Res.string.game_conditional_empty),
+      text = stringResource(
+        if (planner.startsWithOwnMove) Res.string.game_conditional_empty_own_move
+        else Res.string.game_conditional_empty
+      ),
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = modifier.padding(16.dp)
     )
     return
   }
-  val layout = remember(planner.draft, planner.foldedMoves) {
-    ConditionalTreeLayout.of(planner.draft, planner.foldedMoves)
+  val layout = remember(planner.draft, planner.foldedMoves, planner.startsWithOwnMove) {
+    ConditionalTreeLayout.of(planner.draft, planner.foldedMoves, planner.startsWithOwnMove)
   }
-  val shownItem = layout.items.firstOrNull { it.path == planner.path }
+  val shownItem = layout.items.firstOrNull { planner.canGoBack && it.path == planner.path }
   val horizontalScroll = rememberScrollState()
   val verticalScroll = rememberScrollState()
   val density = LocalDensity.current
 
-  LaunchedEffect(planner.path) {
+  LaunchedEffect(planner.shownMoves) {
     withFrameNanos {}
     with(density) {
       val left = (shownItem.left - CELL_SIZE).roundToPx()
@@ -172,14 +179,14 @@ fun ConditionalMovesTree(
             height = CELL_SIZE * layout.rowCount + TREE_PADDING * 2,
           )
           .drawBehind {
-            val (onPath, others) = layout.items.partition { planner.path.startsWith(it.path) }
+            val (onPath, others) = layout.items.partition { planner.canGoBack && planner.path.startsWith(it.path) }
             others.forEach { drawLink(it, linkColor, 2.dp) }
             onPath.forEach { drawLink(it, pathColor, 3.5.dp) }
           }
       ) {
         CurrentPosition(
-          shown = planner.path.isEmpty(),
-          onClick = { onMoveSelected(emptyList()) },
+          shown = !planner.canGoBack,
+          onClick = onCurrentPositionSelected,
         )
         layout.items.forEach { item ->
           if (item.isFold) {
@@ -191,6 +198,8 @@ fun ConditionalMovesTree(
           } else {
             PlannedMove(
               item = item,
+              move = item.path.lastOrNull() ?: planner.ownMove ?: return@forEach,
+              number = item.path.size + if (planner.startsWithOwnMove) 1 else 0,
               color = if (item.isReply) planner.opponentColor.opponent else planner.opponentColor,
               shown = item === shownItem,
               onSelectedLine = planner.selectedLine.startsWith(item.path),
@@ -254,17 +263,19 @@ private fun FoldedMoves(item: Item, onPath: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PlannedMove(
   item: Item,
+  move: Cell,
+  number: Int,
   color: StoneType,
   shown: Boolean,
   onSelectedLine: Boolean,
   boardHeight: Int,
   onClick: () -> Unit,
 ) {
-  val label = moveLabel(item.path.last(), boardHeight)
+  val label = moveLabel(move, boardHeight)
   val stone = stoneColors(color, onSelectedLine)
   TreeCell(
     item = item,
-    description = stringResource(Res.string.game_conditional_show_move, label, item.path.size),
+    description = stringResource(Res.string.game_conditional_show_move, label, number),
     selected = shown,
     onClick = onClick,
   ) {

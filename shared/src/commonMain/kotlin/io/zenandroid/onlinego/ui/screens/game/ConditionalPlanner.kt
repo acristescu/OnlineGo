@@ -11,6 +11,9 @@ data class ConditionalPlanner(
   val rootMoveNumber: Int,
   val opponentColor: StoneType,
   val saved: ConditionalMoveTree,
+  val startsWithOwnMove: Boolean = false,
+  val ownMove: Cell? = null,
+  val isOwnMoveShown: Boolean = false,
   val draft: ConditionalMoveTree = saved,
   val path: List<Cell> = emptyList(),
   val selectedLine: List<Cell> = draft.lines.firstOrNull().orEmpty(),
@@ -24,20 +27,36 @@ data class ConditionalPlanner(
   @Immutable
   data class ReplyChange(val from: Cell, val to: Cell)
 
+  sealed interface GameUpdate {
+    data class Continue(val planner: ConditionalPlanner) : GameUpdate
+    data class Close(val opponentMove: Cell?) : GameUpdate
+  }
+
   val lines: List<List<Cell>> = draft.lines
-  val hasChanges: Boolean get() = draft != saved
+  val hasChanges: Boolean get() = draft != saved || ownMove != null
+  val isBeforeOwnMove: Boolean get() = startsWithOwnMove && !isOwnMoveShown
   val isReplyNext: Boolean get() = path.size % 2 == 1
-  val canGoBack: Boolean get() = path.isNotEmpty()
-  val canGoForward: Boolean get() = path.size < selectedLine.size
+  val canGoBack: Boolean get() = shownMoves.isNotEmpty()
+  val canGoForward: Boolean
+    get() = if (isBeforeOwnMove) ownMove != null else path.size < selectedLine.size
   val isBlocked: Boolean get() = saving || saveFailed || confirmingDiscard || confirmingRemoval || replyChange != null
   val linesAffectedByRemoval: Int get() = draft.linesThrough(path).size
   private val removalAffectsLaterMoves: Boolean
-    get() = path.isNotEmpty() && draft.linesThrough(path).any { it.size > path.size }
+    get() = canGoBack && draft.linesThrough(path).any { it.size > path.size }
   private val isBeforeUnansweredMove: Boolean
     get() = !isReplyNext && selectedLine.size == path.size + 1
-  val variation: Variation get() = Variation(rootMoveNumber, path)
+  val shownMoves: List<Cell> get() = listOfNotNull(ownMove.takeIf { isOwnMoveShown }) + path
+  val nextPlannedMoves: Set<Cell>
+    get() = if (isBeforeOwnMove) setOfNotNull(ownMove) else draft.plannedMovesAfter(path)
+  val variation: Variation get() = Variation(rootMoveNumber, shownMoves)
 
-  fun play(move: Cell): ConditionalPlanner {
+  fun play(move: Cell): ConditionalPlanner = when {
+    !isBeforeOwnMove -> playPlanned(move)
+    ownMove != null && ownMove != move && !draft.isEmpty -> copy(replyChange = ReplyChange(ownMove, move))
+    else -> copy(ownMove = move, isOwnMoveShown = true)
+  }
+
+  private fun playPlanned(move: Cell): ConditionalPlanner {
     val lostReply = draft.replyLostByPlaying(path, move)
     return when {
       lostReply != null -> copy(replyChange = ReplyChange(lostReply, move))
@@ -47,14 +66,19 @@ data class ConditionalPlanner(
     }
   }
 
-  fun confirmReplyChange(): ConditionalPlanner =
-    replyChange?.let { playNow(it.to) } ?: this
+  fun confirmReplyChange(): ConditionalPlanner = when {
+    replyChange == null -> this
+    isBeforeOwnMove -> withOwnMove(replyChange.to)
+    else -> playNow(replyChange.to)
+  }
 
   fun dismissReplyChange() = copy(replyChange = null)
 
-  fun previous() = showing(path.dropLast(1))
+  fun previous() = if (path.isEmpty()) showCurrentPosition() else showing(path.dropLast(1))
 
-  fun next() = showing(selectedLine.take(path.size + 1))
+  fun next() = if (isBeforeOwnMove) copy(isOwnMoveShown = true) else showing(selectedLine.take(path.size + 1))
+
+  fun showCurrentPosition() = showing(emptyList()).copy(isOwnMoveShown = false)
 
   fun showMove(path: List<Cell>) = showing(path).copy(
     selectedLine = if (selectedLine.take(path.size) == path) selectedLine else draft.lineThrough(path)
@@ -62,18 +86,73 @@ data class ConditionalPlanner(
 
   fun unfold(path: List<Cell>) = copy(foldedMoves = foldedMoves.unfoldedAt(path))
 
-  fun removeShownMove(): ConditionalPlanner =
-    if (removalAffectsLaterMoves) copy(confirmingRemoval = true) else removeNow()
+  fun removeShownMove(): ConditionalPlanner = when {
+    !canGoBack -> this
+    removalAffectsLaterMoves -> copy(confirmingRemoval = true)
+    else -> removeNow()
+  }
 
   fun confirmRemoval(): ConditionalPlanner = if (confirmingRemoval) removeNow() else this
 
   fun dismissRemoval() = copy(confirmingRemoval = false)
 
-  private fun removeNow() = withDraft(draft.removeMoveAt(path), path.dropLast(1))
+  fun afterMoves(moves: List<Cell>): GameUpdate {
+    var current = this
+    var opponentMove: Cell? = null
+    moves.drop(rootMoveNumber).forEach { move ->
+      if (!current.startsWithOwnMove) opponentMove = move
+      current = current.afterMove(move)
+        ?: return GameUpdate.Close(opponentMove.takeUnless { saving && current.isFinished })
+    }
+    return if (saving && current.isFinished) GameUpdate.Close(null) else GameUpdate.Continue(current)
+  }
+
+  private val isFinished: Boolean get() = ownMove == null && draft.isEmpty
+
+  private fun afterMove(move: Cell): ConditionalPlanner? = when {
+    !startsWithOwnMove -> draft.branches[move]?.let { afterExpectedMove(move, it) }
+    move == ownMove -> withoutDialogs().copy(
+      rootMoveNumber = rootMoveNumber + 1,
+      startsWithOwnMove = false,
+      ownMove = null,
+      isOwnMoveShown = false,
+    )
+    else -> null
+  }
+
+  private fun afterExpectedMove(move: Cell, branch: ConditionalMoveTree.Branch): ConditionalPlanner {
+    val played = listOfNotNull(move, branch.reply)
+    val isReplyShown = path.size > 1 && path.first() == move
+    return withoutDialogs().copy(
+      rootMoveNumber = rootMoveNumber + 1,
+      saved = saved.branches[move]?.takeIf { it.reply == branch.reply }?.next ?: ConditionalMoveTree.EMPTY,
+      startsWithOwnMove = true,
+      ownMove = branch.reply,
+      isOwnMoveShown = isReplyShown,
+      draft = branch.next,
+      path = if (isReplyShown) path.drop(2) else emptyList(),
+      selectedLine = if (selectedLine.take(played.size) == played) selectedLine.drop(2)
+      else branch.next.lineThrough(emptyList()),
+      foldedMoves = foldedMoves.filter { it.size > 2 && it.first() == move }.map { it.drop(2) }.toSet(),
+    )
+  }
+
+  private fun withoutDialogs() = copy(
+    replyChange = null,
+    confirmingRemoval = false,
+    confirmingDiscard = false,
+    saveFailed = false,
+  )
+
+  private fun removeNow() =
+    if (path.isEmpty()) withOwnMove(null) else withDraft(draft.removeMoveAt(path), path.dropLast(1))
+
+  private fun withOwnMove(move: Cell?) =
+    withDraft(ConditionalMoveTree.EMPTY, emptyList()).copy(ownMove = move, isOwnMoveShown = move != null)
 
   private fun playNow(move: Cell) = withDraft(draft.play(path, move), path + move)
 
-  private fun showing(path: List<Cell>) = unfold(path).copy(path = path)
+  private fun showing(path: List<Cell>) = unfold(path).copy(path = path, isOwnMoveShown = ownMove != null)
 
   private fun withDraft(draft: ConditionalMoveTree, path: List<Cell>) = showing(path).copy(
     draft = draft,
@@ -89,16 +168,28 @@ data class ConditionalPlanner(
       saved: ConditionalMoveTree,
       explored: Variation?,
       shownMoveNumber: Int,
+      startsWithOwnMove: Boolean = false,
     ): ConditionalPlanner {
-      val planner = ConditionalPlanner(rootMoveNumber, opponentColor, saved)
-      val moves = explored?.takeIf { it.rootMoveNo == rootMoveNumber }?.moves.orEmpty()
+      val exploredMoves = explored?.takeIf { it.rootMoveNo == rootMoveNumber }?.moves.orEmpty()
+      val ownMove = exploredMoves.firstOrNull()?.takeIf { startsWithOwnMove }
+      val planner = ConditionalPlanner(
+        rootMoveNumber = rootMoveNumber,
+        opponentColor = opponentColor,
+        saved = saved,
+        startsWithOwnMove = startsWithOwnMove,
+        ownMove = ownMove,
+        isOwnMoveShown = ownMove != null,
+      )
+      val moves = if (ownMove != null) exploredMoves.drop(1) else exploredMoves
       val firstConflict = moves.indices.firstOrNull { index ->
         val plannedReply = saved.replyTo(moves.take(index))
         plannedReply != null && plannedReply != moves[index]
       } ?: moves.size
       val merged = moves.take(firstConflict).fold(planner) { current, move -> current.playNow(move) }
-      return merged.copy(foldedMoves = merged.draft.movesToFold())
-        .showing(merged.path.take((shownMoveNumber - rootMoveNumber).coerceAtLeast(0)))
+      val shownMovesCount = (shownMoveNumber - rootMoveNumber).coerceAtLeast(0)
+      val folded = merged.copy(foldedMoves = merged.draft.movesToFold())
+      return if (shownMovesCount == 0) folded.showCurrentPosition()
+      else folded.showing(merged.path.take(if (ownMove != null) shownMovesCount - 1 else shownMovesCount))
     }
   }
 }

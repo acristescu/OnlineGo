@@ -33,7 +33,9 @@ import app.cash.molecule.RecompositionMode.Immediate
 import app.cash.molecule.launchMolecule
 import co.touchlab.kermit.Logger
 import io.zenandroid.onlinego.data.model.Cell
+import io.zenandroid.onlinego.data.model.ConditionalMoveTree
 import io.zenandroid.onlinego.data.model.ConditionalPlan
+import io.zenandroid.onlinego.data.model.ConditionalPlan.PlayedReply
 import io.zenandroid.onlinego.data.model.Mark
 import io.zenandroid.onlinego.data.model.Position
 import io.zenandroid.onlinego.data.model.StoneType
@@ -67,6 +69,8 @@ import io.zenandroid.onlinego.resources.game_button_cancel_game
 import io.zenandroid.onlinego.resources.game_button_chat
 import io.zenandroid.onlinego.resources.game_button_conditional
 import io.zenandroid.onlinego.resources.game_button_confirm_move
+import io.zenandroid.onlinego.resources.game_button_play
+import io.zenandroid.onlinego.resources.game_button_play_move
 import io.zenandroid.onlinego.resources.game_button_remove
 import io.zenandroid.onlinego.resources.game_conditional_remove_move
 import io.zenandroid.onlinego.resources.game_button_discard_changes
@@ -122,6 +126,8 @@ import io.zenandroid.onlinego.ui.screens.game.Button.Previous
 import io.zenandroid.onlinego.ui.screens.game.Button.PreviousDisabled
 import io.zenandroid.onlinego.ui.screens.game.Button.RejectStoneRemoval
 import io.zenandroid.onlinego.ui.screens.game.Button.Resign
+import io.zenandroid.onlinego.ui.screens.game.Button.PlayAndSavePlan
+import io.zenandroid.onlinego.ui.screens.game.ConditionalPlanner.GameUpdate
 import io.zenandroid.onlinego.ui.screens.game.Button.SavePlan
 import io.zenandroid.onlinego.ui.screens.game.Button.Undo
 import io.zenandroid.onlinego.ui.screens.game.Event.NavigateToGame
@@ -134,6 +140,7 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalCurrentPositionSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMovesUnfolded
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
@@ -197,6 +204,7 @@ import kotlin.math.roundToInt
 private const val MAX_ATTEMPTS = 3
 private const val DELAY_BETWEEN_ATTEMPTS = 5000L
 private const val SAVE_PLAN_TIMEOUT = 10_000L
+private const val SERVER_REPLY_WINDOW = 1_500L
 private const val SPEED_CORRESPONDENCE = "correspondence"
 
 private const val OUTCOME_RESIGNATION = "Resignation"
@@ -256,6 +264,7 @@ class GameViewModel(
   private var conditionalPlan by mutableStateOf(ConditionalPlan())
   private var planner by mutableStateOf<ConditionalPlanner?>(null)
   private var plannerPosition by mutableStateOf<Position?>(null)
+  private var replyPlayedFromPlanner by mutableStateOf<PlayedReply?>(null)
   private var plannerClosedByMove by mutableStateOf<Cell?>(null)
 
   private var isInBackground = false
@@ -325,7 +334,7 @@ class GameViewModel(
         }
       }
       planner?.let { currentPlanner ->
-        LaunchedEffect(currentPlanner.path, currentPlanner.draft) {
+        LaunchedEffect(currentPlanner.variation, currentPlanner.nextPlannedMoves) {
           game?.let { plannerPosition = calculatePlannerPosition(it, currentPlanner) }
         }
       }
@@ -404,7 +413,7 @@ class GameViewModel(
       val canUseConditionalMoves = userColor != null && game?.phase == Phase.PLAY &&
           game?.timeControl?.speed == SPEED_CORRESPONDENCE
       val conditionalButton = if (canUseConditionalMoves) {
-        Conditional(enabled = !isMyTurn && !isAnalysisDisabled(), bubbleText = activeLinesText)
+        Conditional(enabled = pendingMove == null && !isAnalysisDisabled(), bubbleText = activeLinesText)
       } else null
       val analyzeButton = remember(activeLinesText) { Analyze(activeLinesText) }
 
@@ -490,7 +499,7 @@ class GameViewModel(
 
       val whiteToMove = game?.playerToMoveId == game?.whitePlayer?.id
       val bottomText = when {
-        planner?.saving == true -> TextResource(Res.string.game_conditional_saving)
+        planner?.saving == true && pendingMove == null -> TextResource(Res.string.game_conditional_saving)
         pendingMove != null && pendingMove?.attempt == 1 -> TextResource(Res.string.game_submitting_move)
         pendingMove != null -> textResource(
           Res.string.game_submitting_move_attempt,
@@ -512,7 +521,8 @@ class GameViewModel(
       val blackScore = if (shownPosition == currentGamePosition.value) game?.blackScore
         ?: score.second else score.second
 
-      val conditionalReplyPlayed = conditionalPlan.replyWasPlayedIn(game?.moves.orEmpty())
+      val conditionalReplyPlayed = conditionalPlan.replyWasPlayedIn(game?.moves.orEmpty()) ||
+          replyPlayedFromPlanner?.isLastOf(game?.moves.orEmpty()) == true
       val whiteExtraStatus = calculateExtraStatus(
         game = game,
         playerToMove = whiteToMove,
@@ -576,7 +586,7 @@ class GameViewModel(
         chatDialogShowing = chatDialogShowing,
         whiteExtraStatus = whiteExtraStatus,
         blackExtraStatus = blackExtraStatus,
-        showLastMove = if (planner != null) planner?.path.isNullOrEmpty() else !(analyzeMode && currentVariation != null && currentVariation?.rootMoveNo!! < analysisShownMoveNumber),
+        showLastMove = if (planner != null) planner?.canGoBack == false else !(analyzeMode && currentVariation != null && currentVariation?.rootMoveNo!! < analysisShownMoveNumber),
         gameInfoDialogShowing = gameInfoDialogShowing,
         playerDetailsDialogShowing = playerDetailsDialogShowing,
         opponentRequestedUndo = opponentRequestedUndo,
@@ -668,25 +678,26 @@ class GameViewModel(
     withContext(Dispatchers.Default) {
       RulesManager.replay(
         game = game,
-        limit = planner.rootMoveNumber + planner.path.size,
+        limit = planner.rootMoveNumber + planner.shownMoves.size,
         variation = planner.variation,
       ).copy(
-        customMarks = planner.draft.plannedMovesAfter(planner.path).mapIndexed { index, cell ->
+        customMarks = planner.nextPlannedMoves.mapIndexed { index, cell ->
           Mark(cell, "ABCDEFGH"[index % 8].toString(), null)
         }.toSet(),
-        variation = planner.path,
+        variation = planner.shownMoves,
       )
     }
 
   private fun ConditionalPlanner.buttons(boardHeight: Int) = listOf(
     DiscardChanges,
     Remove(
-      move = path.lastOrNull()?.takeUnless { it.isPass }?.let { Util.getGTPCoordinates(it, boardHeight) },
+      move = shownMoves.lastOrNull()?.takeUnless { it.isPass }?.let { Util.getGTPCoordinates(it, boardHeight) },
       enabled = canGoBack,
     ),
     if (canGoBack) Previous else PreviousDisabled,
     if (canGoForward) Next else NextDisabled,
-    SavePlan(enabled = hasChanges),
+    if (startsWithOwnMove) PlayAndSavePlan(ownMove?.let { Util.getGTPCoordinates(it, boardHeight) })
+    else SavePlan(enabled = hasChanges),
   )
 
   private fun openPlanner() {
@@ -694,20 +705,31 @@ class GameViewModel(
     val moves = game.moves.orEmpty()
     plannerPosition = null
     candidateMove = null
+    val isMyTurn = game.phase == Phase.PLAY && currentGamePosition.value.nextToMove == userColorIn(game)
     planner = ConditionalPlanner.open(
       rootMoveNumber = moves.size,
-      opponentColor = currentGamePosition.value.nextToMove,
-      saved = conditionalPlan.treeFor(moves),
+      opponentColor = currentGamePosition.value.nextToMove.let { if (isMyTurn) it.opponent else it },
+      saved = if (isMyTurn) ConditionalMoveTree.EMPTY else conditionalPlan.treeFor(moves),
       explored = currentVariation,
       shownMoveNumber = analysisShownMoveNumber,
+      startsWithOwnMove = isMyTurn,
     )
   }
+
+  private fun userColorIn(game: Game): StoneType? =
+    when (userSessionRepository.uiConfig?.user?.id) {
+      null -> null
+      game.whitePlayer.id -> StoneType.WHITE
+      game.blackPlayer.id -> StoneType.BLACK
+      else -> null
+    }
 
   private fun editPlanner(edit: (ConditionalPlanner) -> ConditionalPlanner) {
     planner = planner?.let { if (it.isBlocked) it else edit(it) }
   }
 
   private fun exitPlanner() {
+    if (planner?.startsWithOwnMove == true && planner?.saving == true) return
     planner = planner?.let { if (it.hasChanges) it.copy(confirmingDiscard = true) else null }
   }
 
@@ -718,12 +740,31 @@ class GameViewModel(
     candidateMove = null
   }
 
-  private fun closePlannerIfGameMovedOn(game: Game) {
-    val rootMoveNumber = planner?.rootMoveNumber ?: return
+  private fun updatePlannerForMoves(game: Game, previousMoves: List<Cell>) {
+    val current = planner ?: return
     val moves = game.moves.orEmpty()
-    if (game.phase != Phase.PLAY || moves.size != rootMoveNumber) {
-      returnToLivePosition()
-      plannerClosedByMove = moves.getOrNull(rootMoveNumber).takeIf { game.phase == Phase.PLAY }
+    val isSameGameLine = game.phase == Phase.PLAY && moves.take(previousMoves.size) == previousMoves
+    val update = if (isSameGameLine) current.afterMoves(moves) else GameUpdate.Close(null)
+    when {
+      update is GameUpdate.Close -> {
+        returnToLivePosition()
+        plannerClosedByMove = update.opponentMove
+      }
+      update is GameUpdate.Continue && update.planner != current -> {
+        planner = update.planner
+        if (update.planner.saving) continueSavingPlan(update.planner, wasSentToServer = !current.startsWithOwnMove)
+      }
+    }
+  }
+
+  private fun continueSavingPlan(saving: ConditionalPlanner, wasSentToServer: Boolean) {
+    val reply = saving.ownMove ?: return savePlan()
+    viewModelScope.launch {
+      if (wasSentToServer) delay(SERVER_REPLY_WINDOW)
+      if (planner == saving) {
+        replyPlayedFromPlanner = PlayedReply(saving.rootMoveNumber + 1, reply)
+        submitMove(reply, saving.rootMoveNumber)
+      }
     }
   }
 
@@ -748,6 +789,13 @@ class GameViewModel(
         }
       }
     }
+  }
+
+  private fun playAndSavePlan() {
+    val current = planner?.takeUnless { it.isBlocked } ?: return
+    val move = current.ownMove ?: return
+    planner = current.copy(saving = true)
+    submitMove(move, current.rootMoveNumber)
   }
 
   private fun savePlan() {
@@ -780,8 +828,9 @@ class GameViewModel(
       analysisShownMoveNumber = game.moves?.size ?: 0
       analyzeMode = game.phase == Phase.FINISHED
     }
+    val previousMoves = gameState?.moves.orEmpty()
     gameState = game
-    closePlannerIfGameMovedOn(game)
+    updatePlannerForMoves(game, previousMoves)
     checkPendingMove(game)
     if (game.phase == Phase.FINISHED && gameFinished == false && game.blackLost != game.whiteLost) { // Game just finished
       if (game.ranked == true && game.outcome != OUTCOME_CANCELLATION) {
@@ -1163,6 +1212,7 @@ class GameViewModel(
       RetryDialogDismiss -> {
         retrySendMoveDialogShowing = false
         pendingMove = null
+        planner = planner?.copy(saving = false)
       }
 
       RetryDialogRetry -> {
@@ -1185,6 +1235,7 @@ class GameViewModel(
       }
 
       UserUndoDialogDismiss -> userUndoDialogShowing = false
+      ConditionalCurrentPositionSelected -> editPlanner { it.showCurrentPosition() }
       is ConditionalMoveSelected -> editPlanner { it.showMove(action.path) }
       is ConditionalMovesUnfolded -> editPlanner { it.unfold(action.path) }
       PlannerExit -> exitPlanner()
@@ -1239,6 +1290,7 @@ class GameViewModel(
       DiscardChanges -> exitPlanner()
       is Remove -> editPlanner { it.removeShownMove() }
       is SavePlan -> savePlan()
+      is PlayAndSavePlan -> playAndSavePlan()
       Previous -> if (planner != null) {
         planner = planner?.previous()
       } else {
@@ -1501,6 +1553,14 @@ sealed class Button(
     highlighted = true
   )
 
+  class PlayAndSavePlan(move: String?) : Button(
+    enabled = move != null,
+    icon = Icons.Rounded.Check,
+    labelResId = if (move == null) Res.string.game_button_play else Res.string.game_button_play_move,
+    labelArgs = listOfNotNull(move),
+    highlighted = true
+  )
+
   object Pass : Button(Icons.Rounded.Stop, Res.string.game_button_pass)
   object Resign : Button(Icons.Rounded.OutlinedFlag, Res.string.game_button_resign)
   object CancelGame : Button(Icons.Rounded.Cancel, Res.string.game_button_cancel_game)
@@ -1591,6 +1651,7 @@ sealed interface UserAction {
   object OpponentUndoRequestRejected : UserAction
   object UserUndoDialogConfirm : UserAction
   object UserUndoDialogDismiss : UserAction
+  object ConditionalCurrentPositionSelected : UserAction
   class ConditionalMoveSelected(val path: List<Cell>) : UserAction
   class ConditionalMovesUnfolded(val path: List<Cell>) : UserAction
   object PlannerExit : UserAction

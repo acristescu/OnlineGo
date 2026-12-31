@@ -84,4 +84,14 @@ class ConditionalTreeLayoutTest {
     val layout = ConditionalTreeLayout.of(ConditionalMoveTree.EMPTY)
     assertEquals(listOf(0, 0, 0), listOf(layout.items.size, layout.columnCount, layout.rowCount))
   }
+
+  @Test
+  fun `your own move comes before every line`() {
+    val layout = ConditionalTreeLayout.of(treeOf("A1 B1", "C1 D1"), startsWithOwnMove = true)
+    val ownMove = layout.items.first()
+    assertEquals(emptyList(), ownMove.path)
+    assertTrue(ownMove.isReply)
+    assertEquals(listOf(0 to 0, 1 to 0, 2 to 0, 1 to 1, 2 to 1), layout.items.map { it.column to it.row })
+    assertEquals(listOf(ownMove, ownMove), layout.items.filter { it.column == 1 }.map { it.parent })
+  }
 }

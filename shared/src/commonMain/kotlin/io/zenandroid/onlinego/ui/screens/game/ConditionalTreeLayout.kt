@@ -25,10 +25,17 @@ class ConditionalTreeLayout private constructor(val items: List<Item>) {
   val rowCount: Int = items.maxOfOrNull { it.row + 1 } ?: 0
 
   companion object {
-    fun of(tree: ConditionalMoveTree, foldedMoves: Set<List<Cell>> = emptySet()) =
-      ConditionalTreeLayout(
-        buildList { addBranches(tree, path = emptyList(), parent = null, foldedMoves) }
-      )
+    fun of(
+      tree: ConditionalMoveTree,
+      foldedMoves: Set<List<Cell>> = emptySet(),
+      startsWithOwnMove: Boolean = false,
+    ) = ConditionalTreeLayout(
+      buildList {
+        val ownMove = if (startsWithOwnMove) Item(emptyList(), column = 0, row = 0, parent = null) else null
+        ownMove?.let(::add)
+        addBranches(tree, path = emptyList(), parent = ownMove, foldedMoves)
+      }
+    )
 
     private fun MutableList<Item>.addBranches(
       tree: ConditionalMoveTree,
