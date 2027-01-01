@@ -76,13 +76,25 @@ class ConditionalTreeLayout private constructor(val items: List<Item>) {
   }
 }
 
-fun ConditionalMoveTree.movesToFold(): Set<List<Cell>> = lines.flatMap { line ->
+fun ConditionalMoveTree.movesToFold(): Set<List<Cell>> =
+  lines.flatMap { foldableStretches(it).flatten() }.toSet()
+
+fun ConditionalMoveTree.movesToFold(columns: Int): Set<List<Cell>> =
+  lines.fold(emptySet()) { folded, line ->
+    val (alreadyFolded, open) = foldableStretches(line).partition { it.first() in folded }
+    var width = line.size - alreadyFolded.sumOf { it.size - 1 }
+    folded + open.sortedByDescending { it.size }
+      .takeWhile { stretch -> (width > columns).also { width -= stretch.size - 1 } }
+      .flatten()
+  }
+
+private fun ConditionalMoveTree.foldableStretches(line: List<Cell>): List<List<List<Cell>>> {
   val stretches = mutableListOf(mutableListOf<List<Cell>>())
   line.indices.map { line.take(it + 1) }.forEach { path ->
     if (isInsideStretch(path)) stretches.last() += path else stretches += mutableListOf<List<Cell>>()
   }
-  stretches.filter { it.size >= MIN_FOLDED_MOVES }.flatten()
-}.toSet()
+  return stretches.filter { it.size >= MIN_FOLDED_MOVES }
+}
 
 fun Set<List<Cell>>.unfoldedAt(path: List<Cell>): Set<List<Cell>> =
   if (path !in this) this else filterNot { isInSameFold(it, path) }.toSet()

@@ -73,6 +73,31 @@ class ConditionalTreeLayoutTest {
   }
 
   @Test
+  fun `nothing folds while every line fits`() {
+    val sixMoves = treeOf("A1 B1 C1 D1 E1 F1")
+    assertTrue(sixMoves.movesToFold(columns = 6).isEmpty())
+    assertEquals(4, sixMoves.movesToFold(columns = 5).size)
+    assertTrue(branched.movesToFold(columns = 18).isEmpty())
+  }
+
+  @Test
+  fun `only as much folds as the width needs`() {
+    val deepFold = line("$trunk C6 D6 E5 C4 E6 D7 C7")
+    val widths = (9..18).associateWith { branched.movesToFold(it) }
+    assertEquals(branched.movesToFold(), widths[12])
+    assertEquals(branched.movesToFold(), widths[9])
+    assertEquals(4, widths.getValue(15).size)
+    assertTrue(deepFold !in widths.getValue(15) || line("D8 H7") !in widths.getValue(15))
+  }
+
+  @Test
+  fun `short lines stay open next to a long one`() {
+    val tree = treeOf("A1 B1 C1 D1 E1 F1", "A2 B2 C2 D2 E2 F2 G2 H2 I2")
+    assertTrue(tree.movesToFold(columns = 7).all { it.first() == Cell(0, 2) })
+    assertEquals(7, tree.movesToFold(columns = 7).size)
+  }
+
+  @Test
   fun `unfolding opens only the fold it is in`() {
     val remaining = branched.movesToFold().unfoldedAt(line("D8 H7 E3"))
     assertEquals(4, remaining.size)

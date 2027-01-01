@@ -6,7 +6,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -64,6 +66,7 @@ import io.zenandroid.onlinego.resources.game_conditional_show_move
 import io.zenandroid.onlinego.ui.screens.game.ConditionalPlanner
 import io.zenandroid.onlinego.ui.screens.game.ConditionalTreeLayout
 import io.zenandroid.onlinego.ui.screens.game.ConditionalTreeLayout.Item
+import io.zenandroid.onlinego.ui.screens.game.movesToFold
 import org.jetbrains.compose.resources.stringResource
 
 private val CELL_SIZE = 48.dp
@@ -140,9 +143,27 @@ fun ConditionalMovesTree(
     )
     return
   }
-  val layout = remember(planner.draft, planner.foldedMoves, planner.startsWithOwnMove) {
-    ConditionalTreeLayout.of(planner.draft, planner.foldedMoves, planner.startsWithOwnMove)
+  BoxWithConstraints(modifier) {
+    val columns = ((maxWidth - ROOT_WIDTH - TREE_PADDING) / CELL_SIZE).toInt()
+    val movesToFold = remember(planner.rootMoveNumber, planner.startsWithOwnMove, columns) {
+      planner.draft.movesToFold(if (planner.startsWithOwnMove) columns - 1 else columns)
+    }
+    val layout = remember(planner.draft, planner.foldedMoves, planner.startsWithOwnMove, movesToFold) {
+      ConditionalTreeLayout.of(planner.draft, planner.foldedMoves intersect movesToFold, planner.startsWithOwnMove)
+    }
+    ScrollableTree(planner, layout, boardHeight, onCurrentPositionSelected, onMoveSelected, onUnfold)
   }
+}
+
+@Composable
+private fun ScrollableTree(
+  planner: ConditionalPlanner,
+  layout: ConditionalTreeLayout,
+  boardHeight: Int,
+  onCurrentPositionSelected: () -> Unit,
+  onMoveSelected: (List<Cell>) -> Unit,
+  onUnfold: (List<Cell>) -> Unit,
+) {
   val shownItem = layout.items.firstOrNull { planner.canGoBack && it.path == planner.path }
   val horizontalScroll = rememberScrollState()
   val verticalScroll = rememberScrollState()
@@ -166,7 +187,8 @@ fun ConditionalMovesTree(
 
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(
-      modifier = modifier
+      modifier = Modifier
+        .fillMaxSize()
         .verticalScroll(verticalScroll, overscrollEffect = null)
         .horizontalScroll(horizontalScroll, overscrollEffect = null)
     ) {
