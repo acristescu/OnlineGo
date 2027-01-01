@@ -43,6 +43,7 @@ class SettingsRepository(
     private val SEARCH_GAME_SPEEDS = stringPreferencesKey("SEARCH_GAME_SPEEDS")
 
     private val COMPLETED_TUTORIALS_KEY = stringSetPreferencesKey("COMPLETED_TUTORIALS_KEY")
+    private val WATCHED_AUTOMATIC_MOVES_KEY = stringSetPreferencesKey("WATCHED_AUTOMATIC_MOVES_KEY")
     private val AI_GAME_STATE_KEY = stringPreferencesKey("AIGAME_STATE_KEY")
     private val OGS_EBI_KEY = stringPreferencesKey("OGS_EBI")
     private val NEW_CHALLENGE_PARAMS_KEY = stringPreferencesKey("PARAMS")
@@ -163,6 +164,21 @@ class SettingsRepository(
 
   suspend fun setCompletedTutorials(completed: Set<String>) {
     dataStore.edit { it[COMPLETED_TUTORIALS_KEY] = completed }
+  }
+
+  fun watchedAutomaticMovesFlow(gameId: Long): Flow<Set<Int>> =
+    dataStore.data.map { prefs ->
+      prefs[WATCHED_AUTOMATIC_MOVES_KEY].orEmpty()
+        .filter { it.startsWith("$gameId:") }
+        .map { it.substringAfter(':').toInt() }
+        .toSet()
+    }
+
+  suspend fun setWatchedAutomaticMoves(gameId: Long, moveNumbers: Set<Int>) {
+    dataStore.edit { prefs ->
+      val otherGames = prefs[WATCHED_AUTOMATIC_MOVES_KEY].orEmpty().filterNot { it.startsWith("$gameId:") }
+      prefs[WATCHED_AUTOMATIC_MOVES_KEY] = otherGames.toSet() + moveNumbers.map { "$gameId:$it" }
+    }
   }
 
   val aiGameStateFlow: Flow<String?> = dataStore.data.map { prefs -> prefs[AI_GAME_STATE_KEY] }

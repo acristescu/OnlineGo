@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import io.zenandroid.onlinego.data.model.Cell
 import io.zenandroid.onlinego.data.model.ConditionalMoveTree
 import io.zenandroid.onlinego.data.model.ConditionalPlan
+import io.zenandroid.onlinego.data.model.MoveTimes
 import io.zenandroid.onlinego.data.model.local.Message
 import io.zenandroid.onlinego.data.model.ogs.Chat
 import io.zenandroid.onlinego.data.model.ogs.GameData
@@ -65,6 +66,7 @@ class GameConnection(
     MutableSharedFlow<RemovedStonesAccepted>(extraBufferCapacity = 64)
   private val _undoAccepted = MutableSharedFlow<UndoAccepted>(extraBufferCapacity = 64)
   private val _conditionalPlan = MutableStateFlow(ConditionalPlan())
+  private val _moveTimes = MutableStateFlow(MoveTimes())
 
   val gameData: SharedFlow<GameData> = _gameData.asSharedFlow()
   val moves: SharedFlow<Move> = _moves.asSharedFlow()
@@ -76,19 +78,23 @@ class GameConnection(
     _removedStonesAccepted.asSharedFlow()
   val undoAccepted: SharedFlow<UndoAccepted> = _undoAccepted.asSharedFlow()
   val conditionalPlan: StateFlow<ConditionalPlan> = _conditionalPlan.asStateFlow()
+  val moveTimes: StateFlow<MoveTimes> = _moveTimes.asStateFlow()
 
   var gameAuth: String? = null
 
   init {
     scope.launch {
       gameDataFlow.collectWithRetry("gamedata") {
-        gameAuth = it.auth; _gameData.emit(it)
+        gameAuth = it.auth
+        _moveTimes.value = MoveTimes.of(it.moves)
+        _gameData.emit(it)
       }
     }
     scope.launch {
       movesFlow.collectWithRetry("moves") { move ->
         val cell = Cell((move.move[0] as Double).toInt(), (move.move[1] as Double).toInt())
         _conditionalPlan.update { it.afterMove(move.move_number, cell) }
+        _moveTimes.update { it.withMove(move.move_number, move.move) }
         _moves.emit(move)
       }
     }

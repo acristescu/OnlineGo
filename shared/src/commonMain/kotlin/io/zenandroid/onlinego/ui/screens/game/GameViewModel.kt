@@ -35,7 +35,8 @@ import co.touchlab.kermit.Logger
 import io.zenandroid.onlinego.data.model.Cell
 import io.zenandroid.onlinego.data.model.ConditionalMoveTree
 import io.zenandroid.onlinego.data.model.ConditionalPlan
-import io.zenandroid.onlinego.data.model.ConditionalPlan.PlayedReply
+import io.zenandroid.onlinego.data.model.MoveTimes
+import io.zenandroid.onlinego.data.model.withWatchedMove
 import io.zenandroid.onlinego.data.model.Mark
 import io.zenandroid.onlinego.data.model.Position
 import io.zenandroid.onlinego.data.model.StoneType
@@ -264,7 +265,9 @@ class GameViewModel(
   private var conditionalPlan by mutableStateOf(ConditionalPlan())
   private var planner by mutableStateOf<ConditionalPlanner?>(null)
   private var plannerPosition by mutableStateOf<Position?>(null)
-  private var replyPlayedFromPlanner by mutableStateOf<PlayedReply?>(null)
+  private var moveTimes by mutableStateOf(MoveTimes())
+  private var watchedAutomaticMoves by mutableStateOf<Set<Int>?>(null)
+  private var boardOpenSince: Long? = null
   private var plannerClosedByMove by mutableStateOf<Cell?>(null)
 
   private var isInBackground = false
@@ -293,6 +296,7 @@ class GameViewModel(
     viewModelScope.launch(Dispatchers.IO) {
       socketService.resendAuth()
       gameConnection = socketService.connectToGame(gameId, true)
+      watchForAutomaticMoves(gameId)
       gameConnection.conditionalPlan.collect { conditionalPlan = it }
     }
 
@@ -521,8 +525,7 @@ class GameViewModel(
       val blackScore = if (shownPosition == currentGamePosition.value) game?.blackScore
         ?: score.second else score.second
 
-      val conditionalReplyPlayed = conditionalPlan.replyWasPlayedIn(game?.moves.orEmpty()) ||
-          replyPlayedFromPlanner?.isLastOf(game?.moves.orEmpty()) == true
+      val conditionalReplyPlayed = canUseConditionalMoves && hasMissedAutomaticReply(userColor)
       val whiteExtraStatus = calculateExtraStatus(
         game = game,
         playerToMove = whiteToMove,
@@ -611,6 +614,42 @@ class GameViewModel(
     estimateMode && estimatePosition != null -> estimatePosition!!
     analyzeMode && analysisPosition != null -> analysisPosition!!
     else -> currentGamePosition.value
+  }
+
+  private fun watchForAutomaticMoves(gameId: Long) {
+    viewModelScope.launch {
+      watchedAutomaticMoves = settingsRepository.watchedAutomaticMovesFlow(gameId).first()
+      launch { gameConnection.moveTimes.collect { moveTimes = it } }
+      launch {
+        gameConnection.moves.collect { move ->
+          if (boardOpenSince != null) onMovesWatched(gameId, listOf(move.move_number))
+        }
+      }
+      launch {
+        gameConnection.gameData.collect { data ->
+          val openSince = boardOpenSince ?: return@collect
+          val lastMoveAt = data.clock?.last_move ?: return@collect
+          onMovesWatched(gameId, MoveTimes.of(data.moves).movesPlayedSince(openSince, lastMoveAt, data.moves.size))
+        }
+      }
+    }
+  }
+
+  private fun onMovesWatched(gameId: Long, moveNumbers: List<Int>) {
+    val current = watchedAutomaticMoves ?: return
+    val times = gameConnection.moveTimes.value
+    val updated = moveNumbers.fold(current) { watched, number -> watched.withWatchedMove(number, times) }
+    if (updated != current) {
+      watchedAutomaticMoves = updated
+      appCoroutineScope.launch { settingsRepository.setWatchedAutomaticMoves(gameId, updated) }
+    }
+  }
+
+  private fun hasMissedAutomaticReply(userColor: StoneType?): Boolean {
+    val watched = watchedAutomaticMoves ?: return false
+    val moveCount = gameState?.moves?.size ?: return false
+    val lastOwnMove = if (currentGamePosition.value.nextToMove == userColor) moveCount - 1 else moveCount
+    return (moveTimes.automaticMovesEndingAt(lastOwnMove) - watched).isNotEmpty()
   }
 
   private fun calculateExtraStatus(
@@ -761,10 +800,7 @@ class GameViewModel(
     val reply = saving.ownMove ?: return savePlan()
     viewModelScope.launch {
       if (wasSentToServer) delay(SERVER_REPLY_WINDOW)
-      if (planner == saving) {
-        replyPlayedFromPlanner = PlayedReply(saving.rootMoveNumber + 1, reply)
-        submitMove(reply, saving.rootMoveNumber)
-      }
+      if (planner == saving) submitMove(reply, saving.rootMoveNumber)
     }
   }
 
@@ -1349,11 +1385,13 @@ class GameViewModel(
 
   fun onPause() {
     isInBackground = true
+    boardOpenSince = null
     timerJob?.cancel()
   }
 
   fun onResume() {
     isInBackground = false
+    boardOpenSince = clockDriftRepository.serverTime
     timerRefresher()
   }
 }

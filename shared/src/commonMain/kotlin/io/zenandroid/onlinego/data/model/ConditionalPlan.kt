@@ -13,9 +13,7 @@ data class ConditionalPlan(
   data class Previous(val moveNumber: Int, val tree: ConditionalMoveTree)
 
   @Immutable
-  data class PlayedReply(val moveNumber: Int, val move: Cell) {
-    fun isLastOf(moves: List<Cell>): Boolean = moves.size == moveNumber && moves.last() == move
-  }
+  data class PlayedReply(val moveNumber: Int, val move: Cell)
 
   val automaticReplyNumber: Int?
     get() = playedReply?.moveNumber ?: moveNumber.takeIf { it - 2 == previous?.moveNumber }
@@ -50,5 +48,5 @@ data class ConditionalPlan(
     else ConditionalMoveTree.EMPTY
 
   fun replyWasPlayedIn(moves: List<Cell>): Boolean =
-    playedReply?.isLastOf(moves) == true
+    playedReply != null && moves.size == playedReply.moveNumber && moves.last() == playedReply.move
 }
