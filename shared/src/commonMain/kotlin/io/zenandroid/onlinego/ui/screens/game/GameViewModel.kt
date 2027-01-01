@@ -720,9 +720,7 @@ class GameViewModel(
         limit = planner.rootMoveNumber + planner.shownMoves.size,
         variation = planner.variation,
       ).copy(
-        customMarks = planner.nextPlannedMoves.mapIndexed { index, cell ->
-          Mark(cell, "ABCDEFGH"[index % 8].toString(), null)
-        }.toSet(),
+        customMarks = planner.nextMoveLabels.map { (move, label) -> Mark(move, label, null) }.toSet(),
         variation = planner.shownMoves,
       )
     }

@@ -48,6 +48,9 @@ data class ConditionalPlanner(
   val shownMoves: List<Cell> get() = listOfNotNull(ownMove.takeIf { isOwnMoveShown }) + path
   val nextPlannedMoves: Set<Cell>
     get() = if (isBeforeOwnMove) setOfNotNull(ownMove) else draft.plannedMovesAfter(path)
+  val nextMoveLabels: Map<Cell, String>
+    get() = nextPlannedMoves.singleOrNull()?.let { mapOf(it to "X") }
+      ?: nextPlannedMoves.withIndex().associate { (index, move) -> move to "ABCDEFGH"[index % 8].toString() }
   val variation: Variation get() = Variation(rootMoveNumber, shownMoves)
 
   fun play(move: Cell): ConditionalPlanner = when {

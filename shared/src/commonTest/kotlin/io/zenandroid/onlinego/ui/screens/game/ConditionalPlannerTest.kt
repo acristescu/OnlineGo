@@ -288,6 +288,24 @@ class ConditionalPlannerTest {
     assertIs<GameUpdate.Continue>(after(*moves)).planner
 
   @Test
+  fun `a single next move is marked with an X and a choice with letters`() {
+    val single = open().playAll(a, b).showCurrentPosition()
+    assertEquals(mapOf(a to "X"), single.nextMoveLabels)
+    assertEquals(mapOf(b to "X"), single.next().nextMoveLabels)
+    assertEquals(emptyMap(), single.next().next().nextMoveLabels)
+    val choice = single.playAll(c, d).showCurrentPosition()
+    assertEquals(mapOf(a to "A", c to "B"), choice.nextMoveLabels)
+    assertEquals(mapOf(d to "X"), choice.showMove(listOf(c)).nextMoveLabels)
+  }
+
+  @Test
+  fun `your own next move is always marked with an X`() {
+    val planner = openOnOwnTurn().playAll(a, b, c).showMove(emptyList()).playAll(d, e).showCurrentPosition()
+    assertEquals(mapOf(a to "X"), planner.nextMoveLabels)
+    assertEquals(mapOf(b to "A", d to "B"), planner.next().nextMoveLabels)
+  }
+
+  @Test
   fun `once your own move is played the rest becomes a normal plan`() {
     val played = openOnOwnTurn().playAll(a, b, c).continuedAfter(a)
     assertEquals(open(shown = 11).copy(rootMoveNumber = 11).playAll(b, c), played)
