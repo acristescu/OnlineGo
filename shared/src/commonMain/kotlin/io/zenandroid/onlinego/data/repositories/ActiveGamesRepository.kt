@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -41,12 +43,15 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.fetchAndUpdate
 import kotlin.concurrent.atomics.update
+
+private const val AUTOMATIC_REPLY_WINDOW = 2_000L
 
 /**
  * Created by alex on 08/11/2017.
@@ -89,6 +94,8 @@ class ActiveGamesRepository(
   private val _myTurnGames = MutableStateFlow<List<Game>>(emptyList())
   val myTurnGames: StateFlow<List<Game>> = _myTurnGames.asStateFlow()
 
+  private val automaticReplyGameIds = MutableStateFlow<Set<Long>>(emptySet())
+
   override fun onSocketConnected() {
     flowScope.launch {
       try {
@@ -109,7 +116,7 @@ class ActiveGamesRepository(
         userSessionRepository.userId
           .filterNotNull()
           .flatMapLatest { userId ->
-            gameDao.monitorActiveGamesWithNewMessagesCount(userId).map { userId to it }
+            monitorActiveGames(userId).map { userId to it }
           }
           .distinctUntilChanged()
           .collect { setActiveGames(it.first, it.second) }
@@ -137,6 +144,7 @@ class ActiveGamesRepository(
 
     val gameConnection = socketService.connectToGame(game.id, includeChat)
     trackedConnections.update { it.add(gameConnection) }
+    flowScope.launch { monitorAutomaticReplies(gameConnection) }
     flowScope.launch {
       gameConnection.gameData.collect {
         try {
@@ -209,6 +217,22 @@ class ActiveGamesRepository(
         }
       }
     }
+  }
+
+  private suspend fun monitorAutomaticReplies(gameConnection: GameConnection) {
+    gameConnection.conditionalPlan
+      .map { it.automaticReplyNumber }
+      .distinctUntilChanged()
+      .collectLatest { replyNumber ->
+        if (replyNumber != null) {
+          automaticReplyGameIds.update { it + gameConnection.gameId }
+          try {
+            delay(AUTOMATIC_REPLY_WINDOW)
+          } finally {
+            automaticReplyGameIds.update { it - gameConnection.gameId }
+          }
+        }
+      }
   }
 
   private suspend fun onGameRemovedStones(gameId: Long, stones: RemovedStones) {
@@ -394,9 +418,16 @@ class ActiveGamesRepository(
     return userSessionRepository.userId
       .filterNotNull()
       .flatMapLatest {
-        gameDao.monitorActiveGamesWithNewMessagesCount(it)
+        monitorActiveGames(it)
           .distinctUntilChanged()
       }
+  }
+
+  private fun monitorActiveGames(userId: Long): Flow<List<Game>> = combine(
+    gameDao.monitorActiveGamesWithNewMessagesCount(userId),
+    automaticReplyGameIds,
+  ) { games, replyingGameIds ->
+    games.map { if (it.id in replyingGameIds) it.withOpponentToMove(userId) else it }
   }
 
   private fun onError(t: Throwable, request: String) {

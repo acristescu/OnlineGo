@@ -70,14 +70,35 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.zenandroid.onlinego.data.model.Cell
+import io.zenandroid.onlinego.data.model.ConditionalMoveTree
 import io.zenandroid.onlinego.data.model.Position
 import io.zenandroid.onlinego.data.model.StoneType
 import io.zenandroid.onlinego.data.model.local.Game
 import io.zenandroid.onlinego.data.model.local.Score
+import io.zenandroid.onlinego.gamelogic.Util
 import io.zenandroid.onlinego.resources.Res
 import io.zenandroid.onlinego.resources.game_cancel_dialog_confirm
 import io.zenandroid.onlinego.resources.game_cancel_dialog_dismiss
 import io.zenandroid.onlinego.resources.game_cancel_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_confirm
+import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_dismiss
+import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_change_own_move_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_change_reply_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_closed_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_closed_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_confirm
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_dismiss
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_message_own_move
+import io.zenandroid.onlinego.resources.game_conditional_discard_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_confirm
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_message_shared
+import io.zenandroid.onlinego.resources.game_conditional_remove_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_save_failed_dialog_message
+import io.zenandroid.onlinego.resources.game_conditional_save_failed_dialog_title
+import io.zenandroid.onlinego.resources.game_conditional_title
 import io.zenandroid.onlinego.resources.game_confirm_dialog_title
 import io.zenandroid.onlinego.resources.game_dialog_cancel
 import io.zenandroid.onlinego.resources.game_info_ranked
@@ -147,6 +168,8 @@ import io.zenandroid.onlinego.ui.composables.textResource
 import io.zenandroid.onlinego.ui.screens.game.Button.Analyze
 import io.zenandroid.onlinego.ui.screens.game.Button.Chat
 import io.zenandroid.onlinego.ui.screens.game.Button.ConfirmMove
+import io.zenandroid.onlinego.ui.screens.game.Button.Remove
+import io.zenandroid.onlinego.ui.screens.game.Button.DiscardChanges
 import io.zenandroid.onlinego.ui.screens.game.Button.DiscardMove
 import io.zenandroid.onlinego.ui.screens.game.Button.Estimate
 import io.zenandroid.onlinego.ui.screens.game.Button.ExitAnalysis
@@ -155,6 +178,7 @@ import io.zenandroid.onlinego.ui.screens.game.Button.NextGame
 import io.zenandroid.onlinego.ui.screens.game.Button.Pass
 import io.zenandroid.onlinego.ui.screens.game.Button.Previous
 import io.zenandroid.onlinego.ui.screens.game.Button.Resign
+import io.zenandroid.onlinego.ui.screens.game.Button.SavePlan
 import io.zenandroid.onlinego.ui.screens.game.Event.NavigateToGame
 import io.zenandroid.onlinego.ui.screens.game.Event.OpenURL
 import io.zenandroid.onlinego.ui.screens.game.UserAction.BlackPlayerClicked
@@ -165,6 +189,11 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.CancelDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ChatSend
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalCurrentPositionSelected
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMoveSelected
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ConditionalMovesUnfolded
+import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogConfirm
+import io.zenandroid.onlinego.ui.screens.game.UserAction.DiscardChangesDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.DownloadSGF
 import io.zenandroid.onlinego.ui.screens.game.UserAction.GameInfoClick
 import io.zenandroid.onlinego.ui.screens.game.UserAction.GameInfoDismiss
@@ -179,16 +208,27 @@ import io.zenandroid.onlinego.ui.screens.game.UserAction.OpponentUndoRequestReje
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PassDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PassDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.PlayerDetailsDialogDismissed
+import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerClosedDialogDismiss
+import io.zenandroid.onlinego.ui.screens.game.UserAction.PlannerExit
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogConfirm
+import io.zenandroid.onlinego.ui.screens.game.UserAction.RemovalDialogDismiss
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogConfirm
+import io.zenandroid.onlinego.ui.screens.game.UserAction.ReplyChangeDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ResignDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.ResignDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.RetryDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.RetryDialogRetry
+import io.zenandroid.onlinego.ui.screens.game.UserAction.SaveFailedDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.UserUndoDialogConfirm
 import io.zenandroid.onlinego.ui.screens.game.UserAction.UserUndoDialogDismiss
 import io.zenandroid.onlinego.ui.screens.game.UserAction.WhitePlayerClicked
 import io.zenandroid.onlinego.ui.screens.game.composables.ChatDialog
+import io.zenandroid.onlinego.ui.screens.game.composables.ConditionalMovesTree
+import io.zenandroid.onlinego.ui.screens.game.composables.ConditionalMovesPrompt
 import io.zenandroid.onlinego.ui.screens.game.composables.PlayerCard
 import io.zenandroid.onlinego.ui.screens.game.composables.PlayerDetailsDialog
+import io.zenandroid.onlinego.ui.screens.game.composables.moveLabel
+import io.zenandroid.onlinego.ui.theme.LocalThemeSettings
 import io.zenandroid.onlinego.ui.theme.OnlineGoPreviewTheme
 import io.zenandroid.onlinego.usecases.RepoResult
 import io.zenandroid.onlinego.utils.ClockPeriod
@@ -269,6 +309,9 @@ fun GameContent(
   onUserAction: ((UserAction) -> Unit),
   onBack: (() -> Unit),
 ) {
+  val planner = state.planner
+  val onHeaderBack = if (planner != null) ({ onUserAction(PlannerExit) }) else onBack
+  BackHandler(enabled = planner != null) { onUserAction(PlannerExit) }
   Column(
     Modifier
       .background(MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -278,12 +321,13 @@ fun GameContent(
       Header(
         title = state.title.resolve(),
         opponentRequestedUndo = state.opponentRequestedUndo,
-        onBack = onBack,
+        onBack = onHeaderBack,
         onUserAction = onUserAction
       )
       if (state.showAnalysisPanel) {
         Spacer(modifier = Modifier.weight(1f)) // Placeholder
       }
+      planner?.let { ConditionalMovesPrompt(it) }
       if (state.showPlayers) {
         BlackPlayerCard(
           state, onUserAction,
@@ -293,7 +337,7 @@ fun GameContent(
         )
       }
       ExtraStatusField(
-        text = extraStatusText(state.blackExtraStatus, state.timerDetails?.blackStartTimer),
+        text = extraStatusText(state.blackExtraStatus.takeIf { planner == null }, state.timerDetails?.blackStartTimer),
         modifier = Modifier
           .background(Color(0xFF867484))
           .fillMaxWidth()
@@ -308,7 +352,7 @@ fun GameContent(
           .align(CenterHorizontally)
       )
       ExtraStatusField(
-        text = extraStatusText(state.whiteExtraStatus, state.timerDetails?.whiteStartTimer),
+        text = extraStatusText(state.whiteExtraStatus.takeIf { planner == null }, state.timerDetails?.whiteStartTimer),
         modifier = Modifier
           .background(Color(0xFF867484))
           .fillMaxWidth()
@@ -320,6 +364,18 @@ fun GameContent(
           state, onUserAction,
           modifier = Modifier
             .weight(.5f)
+            .fillMaxWidth()
+        )
+      }
+      planner?.let {
+        ConditionalMovesTree(
+          planner = it,
+          boardHeight = state.gameHeight,
+          onCurrentPositionSelected = { onUserAction(ConditionalCurrentPositionSelected) },
+          onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
+          onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
+          modifier = Modifier
+            .weight(1f)
             .fillMaxWidth()
         )
       }
@@ -338,11 +394,11 @@ fun GameContent(
           Header(
             title = state.title.resolve(),
             opponentRequestedUndo = state.opponentRequestedUndo,
-            onBack = onBack,
+            onBack = onHeaderBack,
             onUserAction = onUserAction
           )
           ExtraStatusField(
-            text = extraStatusText(state.blackExtraStatus, state.timerDetails?.blackStartTimer),
+            text = extraStatusText(state.blackExtraStatus.takeIf { planner == null }, state.timerDetails?.blackStartTimer),
             modifier = Modifier
               .background(Color(0xFF867484))
               .fillMaxWidth()
@@ -364,13 +420,26 @@ fun GameContent(
             )
           }
           ExtraStatusField(
-            text = extraStatusText(state.whiteExtraStatus, state.timerDetails?.whiteStartTimer),
+            text = extraStatusText(state.whiteExtraStatus.takeIf { planner == null }, state.timerDetails?.whiteStartTimer),
             modifier = Modifier
               .background(Color(0xFF867484))
               .fillMaxWidth()
               .padding(4.dp)
               .align(CenterHorizontally),
           )
+          planner?.let {
+            ConditionalMovesPrompt(it)
+            ConditionalMovesTree(
+              planner = it,
+              boardHeight = state.gameHeight,
+              onCurrentPositionSelected = { onUserAction(ConditionalCurrentPositionSelected) },
+              onMoveSelected = { path -> onUserAction(ConditionalMoveSelected(path)) },
+              onUnfold = { path -> onUserAction(ConditionalMovesUnfolded(path)) },
+              modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+            )
+          }
           BottomBar(
             buttons = state.buttons,
             bottomText = state.bottomText.resolveOrNull(),
@@ -527,6 +596,76 @@ fun GameContent(
       },
     )
   }
+  planner?.replyChange?.let { change ->
+    val currentReply = moveLabel(change.from, state.gameHeight)
+    ConditionalMovesDialog(
+      title = stringResource(
+        if (planner.isBeforeOwnMove) Res.string.game_conditional_change_own_move_dialog_title
+        else Res.string.game_conditional_change_reply_dialog_title
+      ),
+      message = stringResource(
+        Res.string.game_conditional_change_reply_dialog_message,
+        currentReply,
+        moveLabel(change.to, state.gameHeight)
+      ),
+      confirm = stringResource(Res.string.game_conditional_change_reply_dialog_confirm),
+      onConfirm = { onUserAction(ReplyChangeDialogConfirm) },
+      dismiss = stringResource(Res.string.game_conditional_change_reply_dialog_dismiss, currentReply),
+      onDismiss = { onUserAction(ReplyChangeDialogDismiss) },
+    )
+  }
+  planner?.shownMoves?.lastOrNull()?.takeIf { planner.confirmingRemoval }?.let {
+    val move = moveLabel(it, state.gameHeight)
+    ConditionalMovesDialog(
+      title = stringResource(Res.string.game_conditional_remove_dialog_title, move),
+      message = if (planner.linesAffectedByRemoval > 1) {
+        stringResource(
+          Res.string.game_conditional_remove_dialog_message_shared,
+          planner.linesAffectedByRemoval
+        )
+      } else {
+        stringResource(Res.string.game_conditional_remove_dialog_message)
+      },
+      confirm = stringResource(Res.string.game_conditional_remove_dialog_confirm),
+      onConfirm = { onUserAction(RemovalDialogConfirm) },
+      dismiss = stringResource(Res.string.game_conditional_change_reply_dialog_dismiss, move),
+      onDismiss = { onUserAction(RemovalDialogDismiss) },
+    )
+  }
+  if (planner?.confirmingDiscard == true) {
+    ConditionalMovesDialog(
+      title = stringResource(Res.string.game_conditional_discard_dialog_title),
+      message = stringResource(
+        if (planner.startsWithOwnMove) Res.string.game_conditional_discard_dialog_message_own_move
+        else Res.string.game_conditional_discard_dialog_message
+      ),
+      confirm = stringResource(Res.string.game_conditional_discard_dialog_confirm),
+      onConfirm = { onUserAction(DiscardChangesDialogConfirm) },
+      dismiss = stringResource(Res.string.game_conditional_discard_dialog_dismiss),
+      onDismiss = { onUserAction(DiscardChangesDialogDismiss) },
+    )
+  }
+  if (planner?.saveFailed == true) {
+    ConditionalMovesDialog(
+      title = stringResource(Res.string.game_conditional_save_failed_dialog_title),
+      message = stringResource(Res.string.game_conditional_save_failed_dialog_message),
+      confirm = stringResource(Res.string.ok),
+      onConfirm = { onUserAction(SaveFailedDialogDismiss) },
+      onDismiss = { onUserAction(SaveFailedDialogDismiss) },
+    )
+  }
+  state.plannerClosedByMove?.let { move ->
+    ConditionalMovesDialog(
+      title = stringResource(Res.string.game_conditional_closed_dialog_title),
+      message = stringResource(
+        Res.string.game_conditional_closed_dialog_message,
+        moveLabel(move, state.gameHeight)
+      ),
+      confirm = stringResource(Res.string.ok),
+      onConfirm = { onUserAction(PlannerClosedDialogDismiss) },
+      onDismiss = { onUserAction(PlannerClosedDialogDismiss) },
+    )
+  }
   state.gameOverDialogShowing?.let { dialog ->
     GameOverDialog(onUserAction, dialog)
   }
@@ -539,6 +678,26 @@ fun GameContent(
       state.versusStatsHidden
     )
   }
+}
+
+@Composable
+private fun ConditionalMovesDialog(
+  title: String,
+  message: String,
+  confirm: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  dismiss: String? = null,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    dismissButton = dismiss?.let {
+      { TextButton(onClick = onDismiss) { Text(it) } }
+    },
+    confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
+    text = { Text(message) },
+    title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+  )
 }
 
 @Composable
@@ -597,6 +756,7 @@ private fun Board(
     interactive = state.boardInteractive,
     drawTerritory = state.drawTerritory,
     drawLastMove = state.showLastMove,
+    drawCoordinates = state.planner != null || LocalThemeSettings.current.showCoordinates,
     lastMoveMarker = state.lastMoveMarker,
     fadeOutRemovedStones = state.fadeOutRemovedStones,
     candidateMove = state.candidateMove,
@@ -1032,7 +1192,7 @@ private fun Preview() {
           blackStones = setOf(Cell(15, 15))
         ),
         loading = false,
-        buttons = listOf(Analyze, Pass, Resign, Chat(), NextGame()),
+        buttons = listOf(Analyze(), Pass, Resign, Chat(), NextGame()),
         title = textResource(Res.string.game_title_black_to_move, 132, "Chinese"),
         whitePlayer = PlayerData(
           name = "MrAlex-test",
@@ -1371,4 +1531,57 @@ private fun PreviewLoading() {
       {}, {},
     )
   }
+}
+
+@Composable
+private fun ConditionalPlannerPreviewContent() {
+  val lines = listOf("ci hc hd id", "pn dj ci di cj ck dk el fk")
+    .map { line -> line.split(" ").map { Util.getCoordinatesFromSGF(it) } }
+  val tree = lines.fold(ConditionalMoveTree.EMPTY) { tree, line ->
+    line.indices.fold(tree) { acc, i -> acc.play(line.take(i), line[i]) }
+  }
+  GameContent(
+    state = GameState.DEFAULT.copy(
+      requestUndoDialogShowing = false,
+      position = Position(
+        19,
+        19,
+        whiteStones = setOf(Cell(3, 3), Cell(7, 2)),
+        blackStones = setOf(Cell(15, 15), Cell(2, 8)),
+        variation = lines.first().take(2),
+      ),
+      loading = false,
+      showPlayers = false,
+      showLastMove = false,
+      buttons = listOf(DiscardChanges, Remove("H17"), Previous, Next, SavePlan()),
+      title = textResource(Res.string.game_conditional_title),
+      planner = ConditionalPlanner(
+        rootMoveNumber = 44,
+        opponentColor = StoneType.BLACK,
+        saved = ConditionalMoveTree.EMPTY,
+        draft = tree,
+        path = lines.first().take(2),
+        foldedMoves = tree.movesToFold(),
+      ),
+    ),
+    {}, {},
+  )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PreviewPlanner() {
+  OnlineGoPreviewTheme { ConditionalPlannerPreviewContent() }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PreviewPlannerDark() {
+  OnlineGoPreviewTheme(darkTheme = true) { ConditionalPlannerPreviewContent() }
+}
+
+@Preview(showBackground = true, widthDp = 800, heightDp = 380)
+@Composable
+private fun PreviewPlannerLandscape() {
+  OnlineGoPreviewTheme { ConditionalPlannerPreviewContent() }
 }

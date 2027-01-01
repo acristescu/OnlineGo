@@ -536,7 +536,7 @@ private fun DrawScope.drawDecorations(
     }
   }
 
-  position.variation.forEachIndexed { i, p ->
+  position.variation.withIndex().filterNot { it.value.isPass }.forEach { (i, p) ->
     val center = getCellCenter(p.x, p.y, measurements)
     val stone = position.getStoneAt(p)
     val color = if (stone == null || stone == StoneType.WHITE) Color.Black else Color.White

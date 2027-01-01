@@ -2,6 +2,9 @@ package io.zenandroid.onlinego.data.ogs
 
 import co.touchlab.kermit.Logger
 import io.zenandroid.onlinego.data.model.Cell
+import io.zenandroid.onlinego.data.model.ConditionalMoveTree
+import io.zenandroid.onlinego.data.model.ConditionalPlan
+import io.zenandroid.onlinego.data.model.MoveTimes
 import io.zenandroid.onlinego.data.model.local.Message
 import io.zenandroid.onlinego.data.model.ogs.Chat
 import io.zenandroid.onlinego.data.model.ogs.GameData
@@ -16,9 +19,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.retry
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform.getKoin
 
@@ -39,7 +46,8 @@ class GameConnection(
   chatFlow: Flow<Chat>,
   undoRequestedFlow: Flow<UndoRequested>,
   removedStonesAcceptedFlow: Flow<RemovedStonesAccepted>,
-  undoAcceptedFlow: Flow<UndoAccepted>
+  undoAcceptedFlow: Flow<UndoAccepted>,
+  conditionalMovesFlow: Flow<ConditionalMovesUpdate>,
 ) : AutoCloseable {
   internal var refCount = 0
 
@@ -57,6 +65,8 @@ class GameConnection(
   private val _removedStonesAccepted =
     MutableSharedFlow<RemovedStonesAccepted>(extraBufferCapacity = 64)
   private val _undoAccepted = MutableSharedFlow<UndoAccepted>(extraBufferCapacity = 64)
+  private val _conditionalPlan = MutableStateFlow(ConditionalPlan())
+  private val _moveTimes = MutableStateFlow(MoveTimes())
 
   val gameData: SharedFlow<GameData> = _gameData.asSharedFlow()
   val moves: SharedFlow<Move> = _moves.asSharedFlow()
@@ -67,16 +77,27 @@ class GameConnection(
   val removedStonesAccepted: SharedFlow<RemovedStonesAccepted> =
     _removedStonesAccepted.asSharedFlow()
   val undoAccepted: SharedFlow<UndoAccepted> = _undoAccepted.asSharedFlow()
+  val conditionalPlan: StateFlow<ConditionalPlan> = _conditionalPlan.asStateFlow()
+  val moveTimes: StateFlow<MoveTimes> = _moveTimes.asStateFlow()
 
   var gameAuth: String? = null
 
   init {
     scope.launch {
       gameDataFlow.collectWithRetry("gamedata") {
-        gameAuth = it.auth; _gameData.emit(it)
+        gameAuth = it.auth
+        _moveTimes.value = MoveTimes.of(it.moves)
+        _gameData.emit(it)
       }
     }
-    scope.launch { movesFlow.collectWithRetry("moves") { _moves.emit(it) } }
+    scope.launch {
+      movesFlow.collectWithRetry("moves") { move ->
+        val cell = Cell((move.move[0] as Double).toInt(), (move.move[1] as Double).toInt())
+        _conditionalPlan.update { it.afterMove(move.move_number, cell) }
+        _moveTimes.update { it.withMove(move.move_number, move.move) }
+        _moves.emit(move)
+      }
+    }
     scope.launch { clockFlow.collectWithRetry("clock") { _clock.emit(it) } }
     scope.launch { phaseFlow.collectWithRetry("phase") { _phase.emit(it) } }
     scope.launch { removedStonesFlow.collectWithRetry("removed_stones") { _removedStones.emit(it) } }
@@ -94,6 +115,13 @@ class GameConnection(
       }
     }
     scope.launch { undoAcceptedFlow.collectWithRetry("undo_accepted") { _undoAccepted.emit(it) } }
+    scope.launch {
+      conditionalMovesFlow.collectWithRetry("conditional_moves") { update ->
+        if (update.player_id == null || update.player_id == userId) {
+          _conditionalPlan.update { it.updatedFromServer(update.move_number, update.tree) }
+        }
+      }
+    }
   }
 
   private suspend fun <T> Flow<T>.collectWithRetry(tag: String, action: suspend (T) -> Unit) {
@@ -121,6 +149,14 @@ class GameConnection(
       "game_id" - gameId
       "player_id" - userId
       "move" - encodedMove
+    }
+  }
+
+  fun setConditionalMoves(moveNumber: Int, tree: ConditionalMoveTree) {
+    socketService.emit("game/conditional_moves/set") {
+      "game_id" - gameId
+      "move_number" - moveNumber
+      "conditional_moves" - tree.encode()
     }
   }
 
